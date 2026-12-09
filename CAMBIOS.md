@@ -14,11 +14,14 @@ Unificación de catálogos institucional (app y panel): misma estructura y datos
 - `admin_panel/sql/schema.sql` (panel): misma estructura y datos que la app SQLite. Tabla `students` con columnas `state_id` y `municipality_id` (sin FK de `school_id` para evitar error 1452 cuando el `school_id` de la app no existe en el panel).
 - El panel guarda `state_id` y `municipality_id` al recibir evaluación (`/api/evaluations`).
 - Las consultas del dashboard usan `COALESCE(s.municipality_id, sc.municipality_id)` y `COALESCE(s.state_id, m.state_id)` para obtener estado/municipio directamente de `students`, con fallback a JOIN por escuela.
+- `getProfile()` ahora prioriza obtener estado/municipio desde `school_id` (escuela → municipio → estado) antes que desde los campos `state_id`/`municipality_id` del perfil, evitando que aparezca "No especificado" cuando el perfil tiene escuela pero no tiene esos IDs guardados directamente.
 
 ### Pantalla de editar perfil
 - `lib/features/profile/presentation/pages/edit_profile_page.dart`: campos nombre, edad y género ahora editables (antes edad y género eran de solo lectura).
 - Botón "Guardar cambios" desbloqueado: ya no requiere `state_id`, `municipality_id` ni `school_id` para habilitarse.
 - Validación: nombre obligatorio (SnackBar si está vacío); edad se parsea a entero (usa edad actual si no es válida); género usa valor actual si no se selecciona.
+- Estado, municipio y escuela se muestran como solo lectura (no editables desde esta pantalla).
+- Pantalla dividida en dos secciones: "Información personal" (nombre, edad, género editables) y "Procedencia académica" (estado, municipio, escuela de solo lectura).
 
 ## 1.3.3-11
 

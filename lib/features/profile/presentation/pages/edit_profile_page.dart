@@ -10,7 +10,6 @@ import '../../../../app/theme/app_metrics.dart';
 import '../../../../app/theme/app_typography.dart';
 import '../../../../core/widgets/primary_button.dart';
 import '../../../avatar/presentation/providers/avatar_provider.dart';
-import '../../../catalog/presentation/providers/catalog_providers.dart';
 import '../../domain/entities/user_profile.dart';
 import '../providers/profile_provider.dart';
 
@@ -21,16 +20,16 @@ class EditProfilePage extends ConsumerStatefulWidget {
 
 class _EditProfilePageState extends ConsumerState<EditProfilePage> {
   late TextEditingController _nameController;
-  String? _stateId, _municipalityId, _schoolId;
+  late TextEditingController _ageController;
+  String? _gender;
 
   @override
   void initState() {
     super.initState();
     final profile = ref.read(profileProvider);
     _nameController = TextEditingController(text: profile?.name ?? '');
-    _stateId = profile?.stateId;
-    _municipalityId = profile?.municipalityId;
-    _schoolId = profile?.schoolId;
+    _ageController = TextEditingController(text: profile?.age.toString() ?? '');
+    _gender = profile?.gender;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final p = ref.read(profileProvider);
       if (p == null) return;
@@ -42,7 +41,11 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
     });
   }
 
-  @override void dispose() { _nameController.dispose(); super.dispose(); }
+  @override void dispose() {
+    _nameController.dispose();
+    _ageController.dispose();
+    super.dispose();
+  }
 
   Future<void> _pickGallery() async {
     final picked = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 88);
@@ -120,28 +123,51 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
               child: Column(children: [
                 TextFormField(controller: _nameController, textCapitalization: TextCapitalization.words, decoration: const InputDecoration(labelText: 'Nombre', prefixIcon: Icon(Icons.person_outline_rounded))),
                 const SizedBox(height: 14),
+                TextFormField(controller: _ageController, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Edad', prefixIcon: Icon(Icons.cake_outlined))),
+                const SizedBox(height: 14),
                 Row(children: [
-                  Expanded(child: _ReadOnlyField(label: 'Edad', value: '${current.age}', icon: Icons.cake_outlined)),
-                  const SizedBox(width: 12),
-                  Expanded(child: _ReadOnlyField(label: 'Género', value: current.gender, icon: Icons.person_search_outlined)),
+                  Expanded(child: DropdownButtonFormField<String>(
+                    initialValue: _gender,
+                    decoration: const InputDecoration(labelText: 'Género', prefixIcon: Icon(Icons.person_search_outlined)),
+                    items: const [
+                      DropdownMenuItem(value: 'Masculino', child: Text('Masculino')),
+                      DropdownMenuItem(value: 'Femenino', child: Text('Femenino')),
+                      DropdownMenuItem(value: 'Otro', child: Text('Otro')),
+                    ],
+                    onChanged: (v) => setState(() => _gender = v ?? 'Otro'),
+                  )),
                 ]),
+              ]),
+            ),
+            const SizedBox(height: 18),
+            _SectionCard(
+              title: 'Procedencia académica',
+              icon: Icons.school_outlined,
+              child: Column(children: [
+                _ReadOnlyField(label: 'Estado', value: current.state.isNotEmpty ? current.state : 'No especificado', icon: Icons.location_on_outlined),
+                const SizedBox(height: 14),
+                _ReadOnlyField(label: 'Municipio', value: current.municipality.isNotEmpty ? current.municipality : 'No especificado', icon: Icons.map_outlined),
+                const SizedBox(height: 14),
+                _ReadOnlyField(label: 'Escuela de procedencia', value: current.school.isNotEmpty ? current.school : 'No especificada', icon: Icons.school_outlined),
               ]),
             ),
             
             const SizedBox(height: 22),
             PrimaryButton(
               text: 'Guardar cambios', icon: Icons.save_rounded,
-              onPressed: _stateId == null || _municipalityId == null || _schoolId == null ? null : () async {
-                final states = await ref.read(statesProvider.future);
-                final municipalities = await ref.read(municipalitiesProvider(_stateId!).future);
-                final schools = await ref.read(schoolsByMunicipalityProvider(_municipalityId).future);
-                final st = states.firstWhere((x) => x.id == _stateId);
-                final mun = municipalities.firstWhere((x) => x.id == _municipalityId);
-                final school = schools.firstWhere((x) => x.id == _schoolId);
+              onPressed: () async {
+                final name = _nameController.text.trim();
+                final age = int.tryParse(_ageController.text.trim()) ?? current.age;
+                final gender = _gender ?? current.gender;
+                if (name.isEmpty) {
+                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('El nombre es obligatorio')));
+                  return;
+                }
                 final updated = UserProfile(
-                  id: current.id, name: _nameController.text.trim().isEmpty ? current.name : _nameController.text.trim(),
-                  age: current.age, gender: current.gender, stateId: st.id, state: st.name,
-                  municipalityId: mun.id, municipality: mun.name, schoolId: school.id, school: school.name,
+                  id: current.id, name: name, age: age, gender: gender,
+                  stateId: current.stateId, state: current.state,
+                  municipalityId: current.municipalityId, municipality: current.municipality,
+                  schoolId: current.schoolId, school: current.school,
                   speaksLanguages: current.speaksLanguages, languageIds: current.languageIds, languagesList: current.languagesList,
                   avatarConfig: ref.read(avatarProvider), createdAt: current.createdAt,
                 );

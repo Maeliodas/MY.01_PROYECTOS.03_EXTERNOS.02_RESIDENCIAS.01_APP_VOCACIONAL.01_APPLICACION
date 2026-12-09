@@ -70,14 +70,48 @@ class ProfileRepository {
       final profileRow = Map<String, dynamic>.from(profileRows.first);
       final id = profileRow['id']?.toString() ?? '1';
 
-      // 2. Obtener escuela, municipio y estado por consultas separadas
+      // 2. Resolver escuela, municipio y estado desde los datos del perfil
+      // Prioridad: escuela → municipio → estado (porque school_id tiene los IDs
+      // de municipio y estado a través de las relaciones de las tablas)
       String? schoolName;
       String? municipalityName;
       String? stateName;
       String? municipalityId = profileRow['municipality_id']?.toString();
       String? stateId = profileRow['state_id']?.toString();
+      final schoolId = profileRow['school_id']?.toString();
 
-      if (municipalityId != null && municipalityId.isNotEmpty) {
+      // 2a. Primero intentar desde la escuela (school_id → municipality_id → state_id)
+      if (schoolId != null && schoolId.isNotEmpty) {
+        final sRows = await db.query(
+          Tables.schools,
+          columns: ['name', 'municipality_id'],
+          where: 'id = ?',
+          whereArgs: [schoolId],
+          limit: 1,
+        );
+        if (sRows.isNotEmpty) {
+          schoolName = sRows.first['name']?.toString();
+          final sMunicipalityId = sRows.first['municipality_id']?.toString();
+          if (sMunicipalityId != null && sMunicipalityId.isNotEmpty) {
+            municipalityId = sMunicipalityId;
+            final mRows = await db.query(
+              Tables.municipalities,
+              columns: ['name', 'state_id'],
+              where: 'id = ?',
+              whereArgs: [sMunicipalityId],
+              limit: 1,
+            );
+            if (mRows.isNotEmpty) {
+              municipalityName = mRows.first['name']?.toString();
+              stateId = mRows.first['state_id']?.toString() ?? stateId;
+            }
+          }
+        }
+      }
+
+      // 2b. Si no hay municipio/estado desde la escuela, intentar desde municipality_id del perfil
+      if ((municipalityName == null || municipalityName.isEmpty) &&
+          municipalityId != null && municipalityId.isNotEmpty) {
         final mRows = await db.query(
           Tables.municipalities,
           columns: ['name', 'state_id'],
@@ -91,6 +125,7 @@ class ProfileRepository {
         }
       }
 
+      // 2c. Si tenemos state_id, obtener nombre del estado
       if (stateId != null && stateId.isNotEmpty) {
         final sRows = await db.query(
           Tables.states,
@@ -104,39 +139,24 @@ class ProfileRepository {
         }
       }
 
-      final schoolId = profileRow['school_id']?.toString();
-      if (schoolId != null && schoolId.isNotEmpty) {
-        final sRows = await db.query(
-          Tables.schools,
-          columns: ['name'],
-          where: 'id = ?',
-          whereArgs: [schoolId],
-          limit: 1,
-        );
-        if (sRows.isNotEmpty) {
-          schoolName = sRows.first['name']?.toString();
-        }
-      }
-
       // 3. Obtener nombre de escuela sugerida pendiente (si aplica)
       String? pendingSchoolName = profileRow['pending_school_name']?.toString();
       final pendingSuggestionId = profileRow['pending_school_suggestion_id'];
-      if (pendingSchoolName == null || pendingSchoolName.isEmpty) {
-        if (pendingSuggestionId != null) {
-          final qRows = await db.query(
-            Tables.catalogSuggestionQueue,
-            columns: ['name'],
-            where: 'id = ? AND kind = ?',
-            whereArgs: [pendingSuggestionId, 'escuela'],
-            limit: 1,
-          );
-          if (qRows.isNotEmpty) {
-            pendingSchoolName = qRows.first['name']?.toString();
-          }
+      if ((pendingSchoolName == null || pendingSchoolName.isEmpty) &&
+          pendingSuggestionId != null) {
+        final qRows = await db.query(
+          Tables.catalogSuggestionQueue,
+          columns: ['name'],
+          where: 'id = ? AND kind = ?',
+          whereArgs: [pendingSuggestionId, 'escuela'],
+          limit: 1,
+        );
+        if (qRows.isNotEmpty) {
+          pendingSchoolName = qRows.first['name']?.toString();
         }
       }
 
-      // 4. Si no hay municipio/estado desde el perfil, intentar desde la sugerencia pendiente
+      // 4. Si aún no hay municipio/estado, intentar desde la sugerencia pendiente
       if ((municipalityName == null || municipalityName.isEmpty) &&
           pendingSuggestionId != null) {
         final qRows = await db.query(
