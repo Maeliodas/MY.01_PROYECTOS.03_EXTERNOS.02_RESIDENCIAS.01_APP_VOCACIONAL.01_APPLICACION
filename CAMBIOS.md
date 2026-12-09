@@ -22,6 +22,7 @@ Unificación de catálogos institucional (app y panel): misma estructura y datos
 - Validación: nombre obligatorio (SnackBar si está vacío); edad se parsea a entero (usa edad actual si no es válida); género usa valor actual si no se selecciona.
 - Estado, municipio y escuela se muestran como solo lectura (no editables desde esta pantalla).
 - Pantalla dividida en dos secciones: "Información personal" (nombre, edad, género editables) y "Procedencia académica" (estado, municipio, escuela de solo lectura).
+- Base de datos: se eliminó la tabla `avatar_configuration` (inútil, no se usaba). Los datos del avatar se guardan como JSON en `user_profile.avatar_config_json`.
 
 ## 1.3.3-11
 
