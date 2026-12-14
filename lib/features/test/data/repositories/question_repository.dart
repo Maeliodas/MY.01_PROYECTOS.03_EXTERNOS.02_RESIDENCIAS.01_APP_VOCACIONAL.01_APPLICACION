@@ -11,7 +11,7 @@ class QuestionRepository {
     final rows = await db.query(
       Tables.questions,
       where: 'active = 1',
-      orderBy: 'position ASC',
+      orderBy: 'id ASC',
     );
     return rows.map((row) {
       return Question(
