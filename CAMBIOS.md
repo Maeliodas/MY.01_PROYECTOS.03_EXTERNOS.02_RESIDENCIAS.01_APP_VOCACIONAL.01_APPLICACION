@@ -4,7 +4,37 @@
 > no se crean archivos nuevos por subversión. El `README.md` principal solo
 > resume los cambios principales de la versión actual.
 
-## 1.3.2-10 (actual)
+## 1.4.0-0 (actual)
+
+Versión **1**, sub modificación semigrande **4**, subcambios menores **0**, revisión **0**.
+Unificación de catálogos institucional (app y panel): misma estructura y datos en SQLite de la app y MySQL del panel.
+
+### Base de datos unificada (SQLite app + MySQL panel)
+- `assets/database/app_vocacional_catalog_v15.db` (nueva): 32 estados, 2,469 municipios, 13,347 escuelas, 29 idiomas, 30 preguntas RIASEC, 11 carreras, 6 preguntas departamentales, 66 pesos RIASEC, 55 relaciones carrera-pregunta. Generada desde `schema_clean_catalog.sql` y adaptada a la estructura SQLite de la app.
+- `admin_panel/sql/schema.sql` (panel): misma estructura y datos que la app SQLite. Tabla `students` con columnas `state_id` y `municipality_id` (sin FK de `school_id` para evitar error 1452 cuando el `school_id` de la app no existe en el panel).
+- El panel guarda `state_id` y `municipality_id` al recibir evaluación (`/api/evaluations`).
+- Las consultas del dashboard usan `COALESCE(s.municipality_id, sc.municipality_id)` y `COALESCE(s.state_id, m.state_id)` para obtener estado/municipio directamente de `students`, con fallback a JOIN por escuela.
+- `getProfile()` ahora prioriza obtener estado/municipio desde `school_id` (escuela → municipio → estado) antes que desde los campos `state_id`/`municipality_id` del perfil, evitando que aparezca "No especificado" cuando el perfil tiene escuela pero no tiene esos IDs guardados directamente.
+
+### Pantalla de editar perfil
+- `lib/features/profile/presentation/pages/edit_profile_page.dart`: campos nombre, edad y género ahora editables (antes edad y género eran de solo lectura).
+- Botón "Guardar cambios" desbloqueado: ya no requiere `state_id`, `municipality_id` ni `school_id` para habilitarse.
+- Validación: nombre obligatorio (SnackBar si está vacío); edad se parsea a entero (usa edad actual si no es válida); género usa valor actual si no se selecciona.
+- Estado, municipio y escuela se muestran como solo lectura (no editables desde esta pantalla).
+- Pantalla dividida en dos secciones: "Información personal" (nombre, edad, género editables) y "Procedencia académica" (estado, municipio, escuela de solo lectura).
+- Base de datos: se eliminó la tabla `avatar_configuration` (inútil, no se usaba). Los datos del avatar se guardan como JSON en `user_profile.avatar_config_json`.
+
+## 1.3.3-11
+
+### Tema institucional azul TecNM (Pantone 294 C, §§2.3–2.5)
+- Fuente: Manual de Identidad Gráfica TecNM 2026 — `Pantone 294 C / C100 M85 Y30 K20 / R27 G57 B106 / #1B396A`. Solo azul.
+- `lib/app/theme/app_colors.dart`: primario `#1B396A`, escala `50 #EEF2F7 → 900 #0B1A30`, secundario `#2F6AAE`, acero `#5A8AC0` (reemplaza morado), fondos `light #F1F5FA / dark #0B1526`, `onPrimary #FFFFFF`.
+- `lib/app/theme/app_theme.dart`: responsivo claro/oscuro, `ColorScheme.fromSeed(primary)`, `indicatorColor` primario con etiqueta seleccionada blanca, sliders/switches/inputs en azules.
+- Migración de duros verdes a azules en 16 pantallas (`0xFF00923F→0xFF1B396A`, claros `→#DCE9F8/#CBD8EA`, dark verdosos `→#0B1526/#111E33/#1A2A45`, cian `0xFF18A9D3→0xFF2F6AAE`, morado `0xFF6C2BC8→0xFF5A8AC0`).
+- `pubspec.yaml`: `0.3.0+3 → 1.3.3+11` para alinear con esquema `X.Y.Z-R`.
+- `README.md`: título/badge/versionado/footer a `1.3.3-11`, badge a `1B396A`, fila de tema + roadmap marcado.
+
+## 1.3.2-10
 
 Versión **1**, sub modificación semigrande **3**, subcambios menores **2**, revisión **10**.
 Solo lógica: misma UI, colores, rutas y esquema de BD (SQLite v16 / MySQL sin ALTERs).
