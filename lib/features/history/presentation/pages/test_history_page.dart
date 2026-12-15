@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../app/theme/app_colors.dart';
 import '../../../../app/theme/app_metrics.dart';
 import '../../../../app/theme/app_typography.dart';
+import '../../../../core/sync/sync_service.dart';
 import '../../../../core/utils/date_utils.dart';
 import '../../../../core/widgets/empty_state.dart';
 import '../../../result/presentation/providers/result_provider.dart';
@@ -17,6 +18,8 @@ class TestHistoryPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final history = ref.watch(resultHistoryProvider);
+    final queueStates =
+        ref.watch(syncQueueStatesProvider).value ?? const <String, String>{};
 
     return Scaffold(
       body: DecoratedBox(
@@ -81,9 +84,23 @@ class TestHistoryPage extends ConsumerWidget {
                         separatorBuilder: (_, __) => const SizedBox(height: 14),
                         itemBuilder: (context, index) {
                           final item = items[index];
+                          final resultId = item['id']?.toString() ?? '';
+                          final queueState = queueStates[resultId];
+                          final isSynced = item['is_synced'] == 1 ||
+                              item['is_synced']?.toString() == '1';
                           return _HistoryCard(
                             item: item,
                             index: items.length - index,
+                            syncState:
+                                isSynced ? 'sent' : (queueState ?? 'pending'),
+                            onRetrySync: (isSynced || queueState == null)
+                                ? null
+                                : () async {
+                                    await SyncService().retryItem(resultId);
+                                    ref.invalidate(resultHistoryProvider);
+                                    ref.invalidate(syncQueueStatesProvider);
+                                    ref.invalidate(latestResultProvider);
+                                  },
                           );
                         },
                       ),
@@ -102,8 +119,15 @@ class TestHistoryPage extends ConsumerWidget {
 class _HistoryCard extends StatelessWidget {
   final Map<String, dynamic> item;
   final int index;
+  final String syncState;
+  final VoidCallback? onRetrySync;
 
-  const _HistoryCard({required this.item, required this.index});
+  const _HistoryCard({
+    required this.item,
+    required this.index,
+    required this.syncState,
+    this.onRetrySync,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -113,6 +137,19 @@ class _HistoryCard extends StatelessWidget {
     final affinity = _toDouble(item['top_career_affinity']).round();
     final careerName = item['top_career_name']?.toString().trim();
     final holland = item['holland_code']?.toString().trim();
+    final syncLabel = syncState == 'sent'
+        ? 'Enviado al panel'
+        : syncState == 'failed'
+            ? 'No enviado'
+            : 'Pendiente de envío';
+    final syncIcon = syncState == 'sent'
+        ? Icons.cloud_done_rounded
+        : syncState == 'failed'
+            ? Icons.error_outline_rounded
+            : Icons.schedule_rounded;
+    final syncColor = syncState == 'failed'
+        ? Theme.of(context).colorScheme.error
+        : accent;
 
     return Material(
       color: dark ? AppColors.cardBackgroundDark : AppColors.cardBackground,
@@ -167,6 +204,26 @@ class _HistoryCard extends StatelessWidget {
                       style: AppTypography.caption.copyWith(
                         color: dark ? AppColors.textSecondaryDark : AppColors.textSecondary,
                       ),
+                    ),
+                    const SizedBox(height: 6),
+                    Row(
+                      children: [
+                        Icon(syncIcon, size: 14, color: syncColor),
+                        const SizedBox(width: 4),
+                        Text(
+                          syncLabel,
+                          style: AppTypography.caption.copyWith(color: syncColor),
+                        ),
+                        if (onRetrySync != null)
+                          TextButton(
+                            onPressed: onRetrySync,
+                            style: TextButton.styleFrom(
+                              visualDensity: VisualDensity.compact,
+                              padding: const EdgeInsets.symmetric(horizontal: 8),
+                            ),
+                            child: const Text('Reintentar'),
+                          ),
+                      ],
                     ),
                   ],
                 ),

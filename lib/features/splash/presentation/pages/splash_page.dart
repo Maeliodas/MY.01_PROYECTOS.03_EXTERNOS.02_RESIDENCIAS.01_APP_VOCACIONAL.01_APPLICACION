@@ -69,7 +69,7 @@ class _SplashPageState extends ConsumerState<SplashPage> {
       if (mounted) setState(() => status = 'Actualizando catálogos…');
       return await ref
           .read(catalogSyncServiceProvider)
-          .sync()
+          .checkAndSync()
           .timeout(const Duration(seconds: 8));
     } catch (_) {
       return false;
@@ -88,7 +88,7 @@ class _SplashPageState extends ConsumerState<SplashPage> {
 
   Future<void> _syncCatalogsInBackground() async {
     try {
-      final ok = await ref.read(catalogSyncServiceProvider).sync();
+      final ok = await ref.read(catalogSyncServiceProvider).checkAndSync();
       if (!mounted || !ok) return;
       _refreshCatalogProviders();
     } catch (error, stackTrace) {

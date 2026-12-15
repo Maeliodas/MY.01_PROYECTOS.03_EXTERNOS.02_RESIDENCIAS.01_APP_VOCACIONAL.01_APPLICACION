@@ -50,7 +50,6 @@ class _ThankYouPageState extends ConsumerState<ThankYouPage> {
       final ranking = ResultCalculator.calculateCareerMatches(
         riasec,
         careers,
-        answers: test.answers,
       );
       if (ranking.isEmpty) {
         if (mounted) setState(() => saving = false);
@@ -107,7 +106,13 @@ class _ThankYouPageState extends ConsumerState<ThankYouPage> {
                 .toList(),
           );
 
-      final profile = ref.read(profileProvider);
+      var profile = ref.read(profileProvider);
+      if (profile == null) {
+        // El perfil puede no haber terminado de cargar: se fuerza la carga
+        // antes de rendirse, para que el envío sí se intente o se encole.
+        await ref.read(profileProvider.notifier).loadProfile();
+        profile = ref.read(profileProvider);
+      }
       if (profile != null) {
         _setStatus('Enviando tu resultado…');
         await SyncService().processStudentResult(
@@ -120,7 +125,8 @@ class _ThankYouPageState extends ConsumerState<ThankYouPage> {
       }
       ref.invalidate(latestResultProvider);
       ref.invalidate(resultHistoryProvider);
-    } catch (_) {
+    } catch (error) {
+      debugPrint('ThankYouPage: no se pudo completar el guardado/envío: $error');
       // Se conserva el resultado local ya guardado (si existe) y se muestra
       // la pantalla para continuar; la cola reintentará el envío.
     }

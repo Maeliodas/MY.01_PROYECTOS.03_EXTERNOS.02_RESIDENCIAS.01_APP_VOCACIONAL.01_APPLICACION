@@ -108,9 +108,8 @@ class ResultCalculator {
   /// otorgan puntos directos a una carrera.
   static List<CareerMatch> calculateCareerMatches(
     RiasecResult result,
-    List<CareerCatalog> careers, {
-    Map<int, double>? answers,
-  }) {
+    List<CareerCatalog> careers,
+  ) {
     final userScores = <String, double>{
       'R': _normalize(result.scoreR),
       'I': _normalize(result.scoreI),
@@ -146,8 +145,6 @@ class ResultCalculator {
         userCode: userCode,
         careerCode: careerCode,
         careerWeights: career.weights,
-        questionIds: career.questionIds,
-        answers: answers,
       );
 
       matches.add(
@@ -183,17 +180,15 @@ class ResultCalculator {
 
   /// Calcula la afinidad final de una carrera.
   ///
-  /// Para evaluaciones nuevas se combinan perfil RIASEC (58 %),
-  /// congruencia Holland (22 %) y preguntas específicas (20 %).
-  /// Los resultados antiguos que no conservan respuestas específicas usan
-  /// únicamente perfil RIASEC y congruencia Holland.
+  /// La afinidad combina el perfil RIASEC de la carrera (72 %: vector de
+  /// pesos del panel o código Holland si no hay pesos) con la congruencia
+  /// hexagonal de Holland (28 %). Las preguntas asociadas a la carrera no
+  /// suman puntos: son trazabilidad administrativa.
   static double _calculateAffinity({
     required Map<String, double> userScores,
     required List<String> userCode,
     required List<String> careerCode,
     required Map<String, double> careerWeights,
-    required List<int> questionIds,
-    Map<int, double>? answers,
   }) {
     final profileScore = careerWeights.isEmpty
         ? _calculateProfileScore(

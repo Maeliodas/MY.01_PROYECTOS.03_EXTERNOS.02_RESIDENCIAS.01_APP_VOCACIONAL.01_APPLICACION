@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Solo lo referencian los manifiestos debug/profile: permite HTTP plano
+     en desarrollo (emulador 10.0.2.2 y LAN local). Release NO lo referencia,
+     así que el tráfico claro queda bloqueado y la entrega usa HTTPS. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>

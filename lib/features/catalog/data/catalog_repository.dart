@@ -12,6 +12,12 @@ class CatalogRepository {
   /// Llave donde se guarda la versión del catálogo del servidor ya aplicada.
   static const serverVersionKey = 'server_catalog_version';
 
+  /// True solo si la versión remota existe y coincide exactamente con la
+  /// local. Una versión remota menor (reinicio de la BD del panel) también
+  /// obliga a sincronizar, en vez de quedar atrapada en la copia local.
+  static bool isCatalogUpToDate(int localVersion, int? remoteVersion) =>
+      remoteVersion != null && remoteVersion == localVersion;
+
   Future<List<StateCatalog>> getStates() async {
     final db = await AppDatabase.instance.database;
     final rows = await db.query(Tables.states, where: 'active = 1', orderBy: 'name COLLATE NOCASE');
@@ -35,7 +41,7 @@ class CatalogRepository {
       Tables.schools,
       where: municipalityId == null
           ? 'active = 1'
-          : '(municipality_id = ? OR municipality_id IS NULL) AND active = 1',
+          : 'municipality_id = ? AND active = 1',
       whereArgs: municipalityId == null ? null : [municipalityId],
       orderBy: 'name COLLATE NOCASE',
     );

@@ -4,7 +4,38 @@
 > no se crean archivos nuevos por subversión. El `README.md` principal solo
 > resume los cambios principales de la versión actual.
 
-## 1.4.0-0 (actual)
+## 1.4.0-1 (actual)
+
+Versión **1**, sub modificación semigrande **4**, subcambios menores **0**, revisión **1**.
+Endurecimiento de sincronización y datos sin tocar el flujo que ya funciona: el splash usa el chequeo ligero de versión, el historial muestra el estado de envío con reintento manual, y Android solo permite HTTP plano en builds debug/profile (release exige HTTPS).
+
+### Sincronización de catálogos y envíos
+- `splash_page.dart`: el arranque usa `checkAndSync()` (versión ligera) en vez de descargar el snapshot completo en cada apertura; el snapshot solo baja si hay versión nueva o el panel viejo no expone `/api/catalog-version`.
+- `catalog_repository.dart` + `catalog_sync_service.dart`: nueva decisión pura `isCatalogUpToDate(local, remote)`; una versión remota **menor** (reinicio de BD del panel) también fuerza sincronización, ya no queda atrapada la copia local.
+- `sync_service.dart` / `sync_queue.dart`: al agotar los 5 intentos la evaluación queda `failed` **visible** (el payload nunca se borra sin confirmación del servidor); nuevos `retryItem()` / `retryFailed()` con intentos en cero.
+- `test_history_page.dart` + `result_provider.dart`: cada evaluación muestra su estado («Enviado al panel», «Pendiente de envío», «No enviado») con botón **Reintentar** cuando está en cola; `is_synced` por fin se lee en la interfaz.
+- `dashboard_api.dart`: los fallos (HTTP 401/500, timeouts, sin red) se registran con `debugPrint` por método; las firmas no cambian.
+- `thank_you_page.dart`: si el perfil aún no cargó, se fuerza `loadProfile()` antes de enviar/encolar (ya no se pierde el envío en silencio); el `catch` final deja diagnóstico en consola.
+- `sync_service.dart`: el tipo lengua/idioma se resuelve también desde la tabla `languages` por id cuando falta la fila relacional del perfil (los ids `lan_...` del panel no se distinguen por prefijo).
+
+### Datos y cálculo
+- `catalog_repository.dart`: `getSchools(municipalityId)` excluye escuelas con `municipality_id NULL` («Globales») al filtrar por municipio.
+- `result_calculator.dart`: fuera los parámetros sin uso `answers`/`questionIds` en `calculateCareerMatches`/`_calculateAffinity` (y sus callers); comentario corregido a la fórmula real **72 % perfil vectorial + 28 % congruencia Holland** (las preguntas por carrera no suman puntos).
+- `result_local_datasource.dart`: `isSynced()` y `getQueueStates()`; desempate estable `created_at DESC, id DESC` en listados de resultados.
+
+### Limpieza y Android
+- Fuera código muerto: `lib/core/database/database_seed.dart` (nunca se invocaba) y `NetworkInfo.hasConnection()` (sin uso; la verificación vigente es contra `/health` del panel).
+- `assets/database/app_vocacional_catalog.db`: se elimina el `active_session_id` residual de `content_metadata`; conteos intactos (32 estados, 2,469 municipios, 13,347 escuelas, 29 lenguas, 11 carreras, 30 preguntas) y `server_catalog_version` sigue en 1.
+- `android/app/src/main/res/xml/network_security_config.xml` (nuevo), referenciado **solo** desde los manifiestos `debug`/`profile`: HTTP plano permitido en desarrollo (emulador/LAN). El manifiesto principal no lo referencia, así que en release el tráfico claro queda bloqueado y la entrega va por HTTPS (ngrok/dominio con `--dart-define`).
+
+### Pruebas
+- Nueva carpeta `test/` con 12 pruebas: `result_calculator_test.dart` (normalización 0–50, código Holland con desempate RIASEC, acotamiento 0–10, orden y rango de afinidad) y `catalog_version_test.dart` (decisión de versión, incluido el caso de reinicio de BD). `flutter analyze` sin issues y 12/12 tests en verde.
+- Pendiente de verificación en equipo con Android SDK/dispositivo: el build APK (aquí no hay SDK) para confirmar la fusión de manifiestos.
+- Pendiente consciente y sin tocar: la migración de BD local sin pérdida de datos al subir la versión del asset (sigue la copia del asset); no se aplica hasta poder probarla en dispositivo con datos reales.
+
+---
+
+## 1.4.0-0 (anterior)
 
 Versión **1**, sub modificación semigrande **4**, subcambios menores **0**, revisión **0**.
 Unificación de catálogos institucional (app y panel): misma estructura y datos en SQLite de la app y MySQL del panel.

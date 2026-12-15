@@ -50,7 +50,12 @@ class CatalogSyncService {
     if (!await NetworkInfo.hasBackendConnection()) return false;
     final remote = await _api.fetchCatalogVersion();
     if (remote == null) return sync();
-    if (remote <= await getLocalCatalogVersion()) return false;
+    if (CatalogRepository.isCatalogUpToDate(
+      await getLocalCatalogVersion(),
+      remote,
+    )) {
+      return false;
+    }
     return sync();
   }
 

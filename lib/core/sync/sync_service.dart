@@ -42,12 +42,42 @@ class SyncService {
     } catch (_) {
       storedKinds = const [];
     }
+    // Respaldo por catálogo: si falta la fila relacional del perfil, el tipo
+    // se lee de la tabla de lenguas por id (los ids `lan_...` del panel no
+    // distinguen lengua/idioma por prefijo).
+    final catalogKindById = <String, String>{};
+    try {
+      final db = await AppDatabase.instance.database;
+      final ids = profile.languageIds
+          .where((id) => id.isNotEmpty && !id.contains('_custom_'))
+          .toSet();
+      if (ids.isNotEmpty) {
+        final rows = await db.query(
+          Tables.languages,
+          columns: ['id', 'type'],
+          where: 'id IN (${List.filled(ids.length, '?').join(',')})',
+          whereArgs: ids.toList(),
+        );
+        for (final row in rows) {
+          final id = row['id']?.toString() ?? '';
+          final type = row['type']?.toString() ?? '';
+          if (id.isNotEmpty && (type == 'idioma' || type == 'lengua')) {
+            catalogKindById[id] = type;
+          }
+        }
+      }
+    } catch (_) {
+      // Sin catálogo disponible se conserva el respaldo por prefijo.
+    }
+
     for (var index = 0; index < profile.languagesList.length; index++) {
       final name = profile.languagesList[index];
       final stored = index < storedKinds.length ? storedKinds[index] : '';
+      final rawId =
+          index < profile.languageIds.length ? profile.languageIds[index] : '';
       final kind = stored == 'idioma' || stored == 'lengua'
           ? stored
-          : _fallbackKind(index < profile.languageIds.length ? profile.languageIds[index] : '');
+          : (catalogKindById[rawId] ?? _fallbackKind(rawId));
       if (kind == 'idioma') {
         idiomas.add(name);
       } else {
@@ -130,9 +160,29 @@ class SyncService {
       if (success) {
         await _queue.remove(item.id);
         await _results.markSynced(item.id);
+      } else if (item.attempts + 1 >= maxQueueAttempts) {
+        // Al agotar los intentos queda como fallido visible en el historial
+        // (nunca se borra el payload sin confirmación del servidor).
+        await _queue.markFailed(item.id);
       } else {
         await _queue.incrementAttempts(item.id, item.attempts);
       }
     }
+  }
+
+  /// Reintento manual de un envío desde el historial: regresa a pendiente
+  /// con intentos en cero y procesa la cola. Devuelve si el servidor ya
+  /// confirmó ese resultado.
+  Future<bool> retryItem(String resultId) async {
+    await _queue.resetAttempts(resultId);
+    await syncPendingQueue();
+    return _results.isSynced(resultId);
+  }
+
+  /// Reintento manual de todos los envíos fallidos.
+  Future<int> retryFailed() async {
+    final reactivated = await _queue.resetFailed();
+    if (reactivated > 0) await syncPendingQueue();
+    return reactivated;
   }
 }
