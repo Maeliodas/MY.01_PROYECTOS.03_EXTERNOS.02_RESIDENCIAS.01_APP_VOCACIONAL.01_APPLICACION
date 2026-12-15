@@ -5,7 +5,7 @@
 
   **Descubre tu camino** — Orientación vocacional con modelo RIASEC / Holland, operación offline-first y panel institucional en tiempo real.
 
-  [![release](https://img.shields.io/badge/release-1.4.0--1-1B396A?style=for-the-badge)](.)
+  [![release](https://img.shields.io/badge/release-1.4.0--2-1B396A?style=for-the-badge)](.)
   [![flutter](https://img.shields.io/badge/Flutter-3.x-02569B?style=for-the-badge&logo=flutter&logoColor=white)](.)
   [![dart](https://img.shields.io/badge/Dart-%5E3.2-0175C2?style=for-the-badge&logo=dart&logoColor=white)](.)
   [![node](https://img.shields.io/badge/Node.js-Express_4-339933?style=for-the-badge&logo=node.js&logoColor=white)](admin_panel/)
@@ -166,8 +166,8 @@ Panel en `http://localhost:8080` · Salud en `GET /health`. Detalle completo en 
 
 ## 🔢 Versionado
 
-Esquema `1.4.0-1` → versión **1**, sub modificación semigrande **4**, subcambios menores **0**, revisión **1**.
-Revisión 1: sincronización visible y reintentable, chequeo ligero de catálogos en el arranque, HTTP claro solo en debug/profile y suite inicial de pruebas (detalle en `CAMBIOS.md`).
+Esquema `1.4.0-2` → versión **1**, sub modificación semigrande **4**, subcambios menores **0**, revisión **2**.
+Revisión 2: blindaje frente a acciones del usuario (envíos encolados antes de intentar, guardias de doble toque y reentrada), BD a prueba de cambio de versión de asset (los datos del usuario se salvan y restauran solos) y sincronización de catálogos con vuelo único (detalle en `CAMBIOS.md`).
 
 Detalle de esta versión en [`CAMBIOS.md`](CAMBIOS.md) (sección superior = revisión actual).
 
@@ -177,6 +177,7 @@ Detalle de esta versión en [`CAMBIOS.md`](CAMBIOS.md) (sección superior = revi
 - [x] Paleta institucional azul TecNM 294 C `#1B396A` (claro/oscuro responsivo)
 - [x] Rediseño visual integral: sistema de diseño, Noto Sans, logotipos oficiales en todas las pantallas, onboarding y avatar rediseñados, burbuja de ayuda social
 - [x] Estado de envío visible en el historial con reintento manual y suite inicial de pruebas (`flutter test`)
+- [x] Blindaje de datos del usuario: envío encolado antes de intentar, salvamento automático al cambiar la versión del asset y una sola descarga de catálogos a la vez
 - [ ] Generación del seed SQLite desde MySQL (`npm run export:seed`)
 - [ ] Actualización del APK por Drive (endpoint `app-status` + instalador)
 - [ ] Higiene del repo (sacar `node_modules` del tracking)
@@ -188,5 +189,5 @@ Detalle de esta versión en [`CAMBIOS.md`](CAMBIOS.md) (sección superior = revi
   &nbsp;&nbsp;
   <img src="assets/institution/ITTUX.png" height="50"/>
   <br/>
-  <sub>Instituto Tecnológico de Tuxtepec · App Vocacional ITTUX 1.4.0-1 · Uso institucional</sub>
+  <sub>Instituto Tecnológico de Tuxtepec · App Vocacional ITTUX 1.4.0-2 · Uso institucional</sub>
 </div>

@@ -159,7 +159,8 @@ class TestNotifier extends StateNotifier<TestState> {
   Future<void> answerQuestion(double value) async {
     await _ensureSession();
     if (state.questions.isEmpty) return;
-    final q = state.questions[state.currentIndex.clamp(0, state.questions.length - 1).toInt()];
+    final q = state.questions[
+        state.currentIndex.clamp(0, state.questions.length - 1).toInt()];
     final normalized = value.clamp(0.0, 10.0).toDouble();
     // Primero se persiste: si la BD falla, el estado no avanza y la
     // pantalla puede avisar/reintentar en vez de perder el avance.
@@ -211,9 +212,14 @@ class TestNotifier extends StateNotifier<TestState> {
     state = state.copyWith(openAnswer: answer);
   }
 
-  Future<void> saveCareerOpenAnswer(String careerId, String questionText, String answer) async {
+  Future<void> saveCareerOpenAnswer(
+      String careerId, String questionText, String answer) async {
     await _ensureSession();
-    await _local.saveCareerOpenAnswer(sessionId: state.sessionId!, careerId: careerId, questionText: questionText, answer: answer);
+    await _local.saveCareerOpenAnswer(
+        sessionId: state.sessionId!,
+        careerId: careerId,
+        questionText: questionText,
+        answer: answer);
   }
 
   Future<void> resetTest() => startNewTestSession();

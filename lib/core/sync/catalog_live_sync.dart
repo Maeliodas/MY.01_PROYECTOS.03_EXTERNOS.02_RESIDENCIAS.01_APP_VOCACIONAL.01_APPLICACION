@@ -51,8 +51,7 @@ class _CatalogLiveSyncState extends ConsumerState<CatalogLiveSync>
     if (_checking || !mounted) return;
     _checking = true;
     try {
-      final changed =
-          await ref.read(catalogSyncServiceProvider).checkAndSync();
+      final changed = await ref.read(catalogSyncServiceProvider).checkAndSync();
       if (!mounted || !changed) return;
       ref.invalidate(statesProvider);
       ref.invalidate(municipalitiesProvider);

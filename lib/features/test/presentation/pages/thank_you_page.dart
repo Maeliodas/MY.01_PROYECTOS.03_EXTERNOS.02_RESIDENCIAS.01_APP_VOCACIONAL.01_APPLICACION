@@ -55,8 +55,8 @@ class _ThankYouPageState extends ConsumerState<ThankYouPage> {
         if (mounted) setState(() => saving = false);
         return;
       }
-      final sessionId = test.sessionId ??
-          DateTime.now().millisecondsSinceEpoch.toString();
+      final sessionId =
+          test.sessionId ?? DateTime.now().millisecondsSinceEpoch.toString();
       // La pregunta abierta es obligatoria: si existe pregunta para el
       // departamento del top 1 y aún no hay respuesta, se regresa a ella.
       // Se fija el top calculado aquí para que coincida con lo guardado.
@@ -131,7 +131,8 @@ class _ThankYouPageState extends ConsumerState<ThankYouPage> {
       ref.invalidate(latestResultProvider);
       ref.invalidate(resultHistoryProvider);
     } catch (error) {
-      debugPrint('ThankYouPage: no se pudo completar el guardado/envío: $error');
+      debugPrint(
+          'ThankYouPage: no se pudo completar el guardado/envío: $error');
       // Se conserva el resultado local ya guardado (si existe) y se muestra
       // la pantalla para continuar; la cola reintentará el envío.
     }
@@ -199,8 +200,7 @@ class _ThankYouPageState extends ConsumerState<ThankYouPage> {
                 text: saving ? 'Procesando...' : 'Ver mis resultados',
                 icon: saving ? null : Icons.arrow_forward_rounded,
                 isLoading: saving,
-                onPressed:
-                    saving ? null : () => context.go('/result-analysis'),
+                onPressed: saving ? null : () => context.go('/result-analysis'),
               ),
               const SizedBox(height: 44),
               const InstitutionalFooter(showNames: false),
