@@ -85,7 +85,12 @@ class _ThankYouPageState extends ConsumerState<ThankYouPage> {
         }
       }
       _setStatus('Guardando tu resultado…');
-      final resultId = await ref.read(resultDatasourceProvider).saveResult(
+      final datasource = ref.read(resultDatasourceProvider);
+      // Guardia de reentrada: si esta sesión ya guardó resultado, se
+      // reutiliza el mismo id en vez de duplicar historial y evaluación.
+      final existingResult = await datasource.getBySessionId(sessionId);
+      final resultId = existingResult?['id']?.toString() ??
+          await datasource.saveResult(
             sessionId: sessionId,
             scoreR: riasec.scoreR,
             scoreI: riasec.scoreI,

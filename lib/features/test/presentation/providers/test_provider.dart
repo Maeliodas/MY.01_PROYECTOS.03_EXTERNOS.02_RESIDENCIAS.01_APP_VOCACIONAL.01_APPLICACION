@@ -161,24 +161,26 @@ class TestNotifier extends StateNotifier<TestState> {
     if (state.questions.isEmpty) return;
     final q = state.questions[state.currentIndex.clamp(0, state.questions.length - 1).toInt()];
     final normalized = value.clamp(0.0, 10.0).toDouble();
-    final updated = Map<int, double>.from(state.answers)..[q.id] = normalized;
-    state = state.copyWith(answers: updated);
+    // Primero se persiste: si la BD falla, el estado no avanza y la
+    // pantalla puede avisar/reintentar en vez de perder el avance.
     await _local.saveAnswer(
       sessionId: state.sessionId!,
       questionId: q.id,
       value: normalized,
     );
+    final updated = Map<int, double>.from(state.answers)..[q.id] = normalized;
+    state = state.copyWith(answers: updated);
   }
 
   Future<bool> nextQuestion() async {
     await _ensureSession();
     if (state.currentIndex < state.questions.length - 1) {
       final next = state.currentIndex + 1;
-      state = state.copyWith(currentIndex: next);
       await _local.updateProgress(
         sessionId: state.sessionId!,
         currentIndex: next,
       );
+      state = state.copyWith(currentIndex: next);
       return false;
     }
     // El usuario ya contestó la última pregunta regular: se marca la
@@ -186,23 +188,23 @@ class TestNotifier extends StateNotifier<TestState> {
     // reanudar, se continúe con la pregunta abierta en lugar de volver
     // al último reactivo. `isCompleted` solo se define cuando el usuario
     // responde la pregunta abierta (`completeTest`).
-    state = state.copyWith(currentIndex: state.questions.length);
     await _local.updateProgress(
       sessionId: state.sessionId!,
       currentIndex: state.questions.length,
     );
+    state = state.copyWith(currentIndex: state.questions.length);
     return true;
   }
 
   Future<void> completeTest(String openAnswer) async {
     await _ensureSession();
-    state = state.copyWith(openAnswer: openAnswer, isCompleted: true);
     await _local.updateProgress(
       sessionId: state.sessionId!,
       currentIndex: state.currentIndex,
       openAnswer: openAnswer,
       completed: true,
     );
+    state = state.copyWith(openAnswer: openAnswer, isCompleted: true);
   }
 
   void setOpenAnswer(String answer) {

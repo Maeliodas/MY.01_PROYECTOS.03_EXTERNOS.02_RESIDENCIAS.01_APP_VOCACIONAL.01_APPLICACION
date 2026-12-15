@@ -10,12 +10,24 @@ import '../network/network_info.dart';
 import 'sync_queue.dart';
 
 class SyncService {
-  SyncService({DashboardApi? api}) : _api = api ?? DashboardApi();
+  SyncService({
+    DashboardApi? api,
+    SyncQueue? queue,
+    ResultLocalDatasource? results,
+    TestLocalDatasource? tests,
+    Future<bool> Function()? hasBackend,
+  })  : _api = api ?? DashboardApi(),
+        _queue = queue ?? SyncQueue(),
+        _results = results ?? ResultLocalDatasource(),
+        _tests = tests ?? TestLocalDatasource(),
+        _hasBackend = hasBackend ?? NetworkInfo.hasBackendConnection;
 
   final DashboardApi _api;
-  final SyncQueue _queue = SyncQueue();
-  final ResultLocalDatasource _results = ResultLocalDatasource();
-  final TestLocalDatasource _tests = TestLocalDatasource();
+  final SyncQueue _queue;
+  final ResultLocalDatasource _results;
+  final TestLocalDatasource _tests;
+  final Future<bool> Function() _hasBackend;
+  bool _processingQueue = false;
 
   Future<bool> processStudentResult({
     required String resultId,
@@ -125,19 +137,23 @@ class SyncService {
       'completed_at': DateTime.now().toIso8601String(),
     };
 
-    if (await NetworkInfo.hasBackendConnection()) {
-      final success = await _api.sendEvaluation(payload);
-      if (success) {
-        await _results.markSynced(resultId);
-        return true;
-      }
-    }
-
+    // Primero a la cola: si el usuario cierra la app durante el intento de
+    // envío, el payload ya quedó persistido y se reintenta al reabrir en
+    // vez de perderse (el servidor deduplica por result_id si llegó).
     await _queue.addToQueue(
       id: resultId,
       sessionId: sessionId,
       payload: payload,
     );
+
+    if (await _hasBackend()) {
+      final success = await _api.sendEvaluation(payload);
+      if (success) {
+        await _queue.remove(resultId);
+        await _results.markSynced(resultId);
+        return true;
+      }
+    }
     return false;
   }
 
@@ -148,25 +164,32 @@ class SyncService {
   static const int maxQueueAttempts = 5;
 
   Future<void> syncPendingQueue() async {
-    if (!await NetworkInfo.hasBackendConnection()) return;
-
-    final pending = await _queue.getPendingItems();
-    for (final item in pending) {
-      if (item.attempts >= maxQueueAttempts) {
-        await _queue.markFailed(item.id);
-        continue;
+    // Vuelo único: arranque, reintentos manuales y fondos no procesan la
+    // cola en paralelo (evita envíos duplicados del mismo payload).
+    if (_processingQueue) return;
+    if (!await _hasBackend()) return;
+    _processingQueue = true;
+    try {
+      final pending = await _queue.getPendingItems();
+      for (final item in pending) {
+        if (item.attempts >= maxQueueAttempts) {
+          await _queue.markFailed(item.id);
+          continue;
+        }
+        final success = await _api.sendEvaluation(item.payload);
+        if (success) {
+          await _queue.remove(item.id);
+          await _results.markSynced(item.id);
+        } else if (item.attempts + 1 >= maxQueueAttempts) {
+          // Al agotar los intentos queda como fallido visible en el historial
+          // (nunca se borra el payload sin confirmación del servidor).
+          await _queue.markFailed(item.id);
+        } else {
+          await _queue.incrementAttempts(item.id, item.attempts);
+        }
       }
-      final success = await _api.sendEvaluation(item.payload);
-      if (success) {
-        await _queue.remove(item.id);
-        await _results.markSynced(item.id);
-      } else if (item.attempts + 1 >= maxQueueAttempts) {
-        // Al agotar los intentos queda como fallido visible en el historial
-        // (nunca se borra el payload sin confirmación del servidor).
-        await _queue.markFailed(item.id);
-      } else {
-        await _queue.incrementAttempts(item.id, item.attempts);
-      }
+    } finally {
+      _processingQueue = false;
     }
   }
 

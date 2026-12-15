@@ -1,0 +1,240 @@
+import 'package:app_vocacional/core/network/dashboard_api.dart';
+import 'package:app_vocacional/core/sync/sync_queue.dart';
+import 'package:app_vocacional/core/sync/sync_service.dart';
+import 'package:app_vocacional/features/avatar/domain/models/avatar_config.dart';
+import 'package:app_vocacional/features/profile/domain/entities/user_profile.dart';
+import 'package:app_vocacional/features/result/data/result_local_datasource.dart';
+import 'package:app_vocacional/features/result/domain/models/career_match.dart';
+import 'package:app_vocacional/features/result/domain/models/riasec_result.dart';
+import 'package:app_vocacional/features/test/data/test_local_datasource.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+class _FakeApi extends DashboardApi {
+  bool sendResult = true;
+  int sendCalls = 0;
+
+  @override
+  Future<bool> sendEvaluation(Map<String, dynamic> payload) async {
+    sendCalls++;
+    return sendResult;
+  }
+}
+
+class _FakeItem {
+  _FakeItem(this.id, this.payload, this.attempts, this.status);
+  final String id;
+  final Map<String, dynamic> payload;
+  int attempts;
+  String status;
+}
+
+class _FakeQueue extends SyncQueue {
+  final List<_FakeItem> items = [];
+
+  @override
+  Future<void> addToQueue({
+    required String id,
+    required String sessionId,
+    required Map<String, dynamic> payload,
+  }) async {
+    items.removeWhere((i) => i.id == id);
+    items.add(_FakeItem(id, payload, 0, 'pending'));
+  }
+
+  @override
+  Future<List<SyncItem>> getPendingItems() async => items
+      .where((i) => i.status == 'pending')
+      .map((i) => SyncItem(
+            id: i.id,
+            sessionId: 's',
+            payload: i.payload,
+            attempts: i.attempts,
+          ))
+      .toList();
+
+  @override
+  Future<void> remove(String id) async =>
+      items.removeWhere((i) => i.id == id);
+
+  @override
+  Future<void> incrementAttempts(String id, int currentAttempts) async {
+    for (final i in items) {
+      if (i.id == id) i.attempts = currentAttempts + 1;
+    }
+  }
+
+  @override
+  Future<void> markFailed(String id) async {
+    for (final i in items) {
+      if (i.id == id) i.status = 'failed';
+    }
+  }
+
+  @override
+  Future<void> resetAttempts(String id) async {
+    for (final i in items) {
+      if (i.id == id) {
+        i.status = 'pending';
+        i.attempts = 0;
+      }
+    }
+  }
+
+  @override
+  Future<int> resetFailed() async {
+    var n = 0;
+    for (final i in items) {
+      if (i.status == 'failed') {
+        i.status = 'pending';
+        i.attempts = 0;
+        n++;
+      }
+    }
+    return n;
+  }
+
+  @override
+  Future<String?> getStatus(String id) async {
+    for (final i in items) {
+      if (i.id == id) return i.status;
+    }
+    return null;
+  }
+}
+
+class _FakeResults extends ResultLocalDatasource {
+  final Set<String> synced = {};
+
+  @override
+  Future<void> markSynced(String resultId) async => synced.add(resultId);
+
+  @override
+  Future<bool> isSynced(String resultId) async => synced.contains(resultId);
+}
+
+class _FakeTests extends TestLocalDatasource {
+  @override
+  Future<List<Map<String, String>>> getCareerOpenAnswers(
+          String sessionId) async =>
+      [];
+}
+
+SyncService _service({
+  required _FakeApi api,
+  required _FakeQueue queue,
+  required _FakeResults results,
+  required bool backend,
+}) =>
+    SyncService(
+      api: api,
+      queue: queue,
+      results: results,
+      tests: _FakeTests(),
+      hasBackend: () async => backend,
+    );
+
+UserProfile _profile() => UserProfile(
+      id: 'p1',
+      name: 'Ana',
+      age: 17,
+      gender: 'Femenino',
+      state: 'Oaxaca',
+      municipality: 'Tuxtepec',
+      school: 'Escuela',
+      speaksLanguages: false,
+      languagesList: const [],
+      avatarConfig: const AvatarConfig(
+        baseAvatarId: 'avatar_01',
+        avatarPath: 'assets/avatars/avatar_01.png',
+      ),
+      createdAt: DateTime(2026, 1, 1),
+    );
+
+Future<bool> _process(SyncService s) => s.processStudentResult(
+      resultId: 'r1',
+      sessionId: 's1',
+      profile: _profile(),
+      riasec: RiasecResult(
+        scoreR: 10,
+        scoreI: 0,
+        scoreA: 0,
+        scoreS: 0,
+        scoreE: 0,
+        scoreC: 0,
+        hollandCode: 'RIA',
+      ),
+      topCareer: CareerMatch(
+        careerId: 'isc',
+        name: 'Sistemas',
+        affinityPercentage: 80,
+        demandTag: '',
+      ),
+    );
+
+void main() {
+  group('SyncService.processStudentResult (encolar primero)', () {
+    test('sin backend: queda en cola sin intentar envío', () async {
+      final api = _FakeApi();
+      final queue = _FakeQueue();
+      final service = _service(
+          api: api, queue: queue, results: _FakeResults(), backend: false);
+
+      expect(await _process(service), isFalse);
+      expect(api.sendCalls, 0);
+      expect(queue.items.single.status, 'pending');
+    });
+
+    test('con backend y envío OK: sale de la cola y queda sincronizado',
+        () async {
+      final api = _FakeApi()..sendResult = true;
+      final queue = _FakeQueue();
+      final results = _FakeResults();
+      final service =
+          _service(api: api, queue: queue, results: results, backend: true);
+
+      expect(await _process(service), isTrue);
+      expect(api.sendCalls, 1);
+      expect(queue.items, isEmpty);
+      expect(await results.isSynced('r1'), isTrue);
+    });
+
+    test('con backend pero envío fallido: el payload permanece en cola',
+        () async {
+      final api = _FakeApi()..sendResult = false;
+      final queue = _FakeQueue();
+      final service = _service(
+          api: api, queue: queue, results: _FakeResults(), backend: true);
+
+      expect(await _process(service), isFalse);
+      expect(queue.items.single.status, 'pending');
+      expect(queue.items.single.payload['result_id'], 'r1');
+    });
+  });
+
+  group('SyncService.syncPendingQueue / retryItem', () {
+    test('al agotar los 5 intentos pasa a fallido y no se borra', () async {
+      final api = _FakeApi()..sendResult = false;
+      final queue = _FakeQueue()
+        ..items.add(_FakeItem('r9', {'result_id': 'r9'}, 4, 'pending'));
+      final service = _service(
+          api: api, queue: queue, results: _FakeResults(), backend: true);
+
+      await service.syncPendingQueue();
+
+      expect(queue.items.single.status, 'failed');
+    });
+
+    test('reintento manual reactiva un fallido y lo sincroniza', () async {
+      final api = _FakeApi()..sendResult = true;
+      final queue = _FakeQueue()
+        ..items.add(_FakeItem('r9', {'result_id': 'r9'}, 5, 'failed'));
+      final results = _FakeResults();
+      final service =
+          _service(api: api, queue: queue, results: results, backend: true);
+
+      expect(await service.retryItem('r9'), isTrue);
+      expect(queue.items, isEmpty);
+      expect(await results.isSynced('r9'), isTrue);
+    });
+  });
+}

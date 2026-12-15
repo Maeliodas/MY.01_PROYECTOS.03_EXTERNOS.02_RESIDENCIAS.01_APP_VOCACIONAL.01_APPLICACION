@@ -98,6 +98,18 @@ class ResultLocalDatasource {
     return results.isEmpty ? null : results.first;
   }
 
+  Future<Map<String, dynamic>?> getBySessionId(String sessionId) async {
+    final db = await _dbProvider.database;
+    final rows = await db.query(
+      Tables.results,
+      where: 'session_id = ?',
+      whereArgs: [sessionId],
+      orderBy: 'created_at DESC, id DESC',
+      limit: 1,
+    );
+    return rows.isEmpty ? null : rows.first;
+  }
+
   Future<List<Map<String, dynamic>>> getAllResults() async {
     final db = await _dbProvider.database;
     return db.query(Tables.results, orderBy: 'created_at DESC, id DESC');

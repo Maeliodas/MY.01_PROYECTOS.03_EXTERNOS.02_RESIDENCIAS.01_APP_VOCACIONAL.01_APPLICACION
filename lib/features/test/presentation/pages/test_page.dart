@@ -17,6 +17,7 @@ class TestPage extends ConsumerStatefulWidget {
 
 class _TestPageState extends ConsumerState<TestPage> {
   double value = 5;
+  bool _advancing = false;
 
   Future<bool> _confirmExit() async {
     final state = ref.read(testProvider);
@@ -304,24 +305,48 @@ class _TestPageState extends ConsumerState<TestPage> {
                               width: double.infinity,
                               height: AppMetrics.buttonHeight,
                               child: ElevatedButton(
-                                onPressed: () async {
-                                  await ref
-                                      .read(testProvider.notifier)
-                                      .answerQuestion(value);
-                                  final done = await ref
-                                      .read(testProvider.notifier)
-                                      .nextQuestion();
-                                  if (!context.mounted) return;
-                                  if (done) {
-                                    context.go('/open-question');
-                                  } else {
-                                    final nextState = ref.read(testProvider);
-                                    final nextId = nextState
-                                        .questions[nextState.currentIndex].id;
-                                    setState(() => value =
-                                        nextState.answers[nextId] ?? 5);
-                                  }
-                                },
+                                onPressed: _advancing
+                                    ? null
+                                    : () async {
+                                        setState(() => _advancing = true);
+                                        try {
+                                          await ref
+                                              .read(testProvider.notifier)
+                                              .answerQuestion(value);
+                                          final done = await ref
+                                              .read(testProvider.notifier)
+                                              .nextQuestion();
+                                          if (!context.mounted) return;
+                                          if (done) {
+                                            context.go('/open-question');
+                                          } else {
+                                            final nextState =
+                                                ref.read(testProvider);
+                                            final nextId = nextState
+                                                .questions[nextState
+                                                    .currentIndex]
+                                                .id;
+                                            setState(() => value =
+                                                nextState.answers[nextId] ??
+                                                    5);
+                                          }
+                                        } catch (_) {
+                                          if (context.mounted) {
+                                            ScaffoldMessenger.of(context)
+                                                .showSnackBar(
+                                              const SnackBar(
+                                                content: Text(
+                                                    'No se pudo guardar tu respuesta. Inténtalo de nuevo.'),
+                                              ),
+                                            );
+                                          }
+                                        } finally {
+                                          if (mounted) {
+                                            setState(() =>
+                                                _advancing = false);
+                                          }
+                                        }
+                                      },
                                 style: ElevatedButton.styleFrom(
                                   backgroundColor: AppColors.primary,
                                   foregroundColor: AppColors.onPrimary,
