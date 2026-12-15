@@ -53,8 +53,7 @@ class _FakeQueue extends SyncQueue {
       .toList();
 
   @override
-  Future<void> remove(String id) async =>
-      items.removeWhere((i) => i.id == id);
+  Future<void> remove(String id) async => items.removeWhere((i) => i.id == id);
 
   @override
   Future<void> incrementAttempts(String id, int currentAttempts) async {

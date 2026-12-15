@@ -159,7 +159,8 @@ class SyncService {
 
   /// Solo por compatibilidad con ids antiguos o personalizados sin fila
   /// relacional. Los ids del panel (`lan_...`) no distinguen por prefijo.
-  String _fallbackKind(String id) => id.startsWith('idioma_') ? 'idioma' : 'lengua';
+  String _fallbackKind(String id) =>
+      id.startsWith('idioma_') ? 'idioma' : 'lengua';
 
   static const int maxQueueAttempts = 5;
 
