@@ -233,13 +233,14 @@ class _TecContactCard extends StatelessWidget {
         const SizedBox(height: 14),
         SizedBox(
           width: double.infinity,
-          height: 48,
           child: FilledButton.icon(
             onPressed: () => _open(AppConstants.institutionSiteUrl),
             icon: const Icon(Icons.public_rounded, size: 21),
             label: const Text('Ir al sitio oficial',
                 style: TextStyle(fontWeight: FontWeight.w700)),
             style: FilledButton.styleFrom(
+                minimumSize: const Size(0, AppMetrics.buttonHeight),
+                padding: const EdgeInsets.symmetric(vertical: 14),
                 shape: RoundedRectangleBorder(
                     borderRadius:
                         BorderRadius.circular(AppMetrics.radiusButton))),

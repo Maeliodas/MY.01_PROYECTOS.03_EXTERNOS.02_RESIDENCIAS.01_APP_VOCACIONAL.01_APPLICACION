@@ -9,6 +9,7 @@ import '../../../../app/theme/app_typography.dart';
 import '../../../../core/sync/sync_service.dart';
 import '../../../../core/utils/date_utils.dart';
 import '../../../../core/widgets/empty_state.dart';
+import '../../../../core/widgets/institutional_components.dart';
 import '../../../result/presentation/providers/result_provider.dart';
 import '../../../../core/widgets/app_back_button.dart';
 
@@ -70,13 +71,15 @@ class TestHistoryPage extends ConsumerWidget {
                   data: (items) {
                     if (items.isEmpty) {
                       return const EmptyState(
-                        message: 'Aún no has completado ningún test vocacional.',
+                        message:
+                            'Aún no has completado ningún test vocacional.',
                       );
                     }
 
                     return RefreshIndicator(
                       color: AppColors.primary,
-                      onRefresh: () async => ref.refresh(resultHistoryProvider.future),
+                      onRefresh: () async =>
+                          ref.refresh(resultHistoryProvider.future),
                       child: ListView.separated(
                         physics: const AlwaysScrollableScrollPhysics(),
                         padding: const EdgeInsets.fromLTRB(20, 14, 20, 30),
@@ -147,23 +150,16 @@ class _HistoryCard extends StatelessWidget {
         : syncState == 'failed'
             ? Icons.error_outline_rounded
             : Icons.schedule_rounded;
-    final syncColor = syncState == 'failed'
-        ? Theme.of(context).colorScheme.error
-        : accent;
+    final syncColor =
+        syncState == 'failed' ? Theme.of(context).colorScheme.error : accent;
 
-    return Material(
-      color: dark ? AppColors.cardBackgroundDark : AppColors.cardBackground,
-      borderRadius: BorderRadius.circular(AppMetrics.radiusLg),
+    return InstitutionalCard(
+      padding: EdgeInsets.zero,
       child: InkWell(
         borderRadius: BorderRadius.circular(AppMetrics.radiusLg),
         onTap: () => _showDetails(context, item),
-        child: Container(
+        child: Padding(
           padding: const EdgeInsets.all(18),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(AppMetrics.radiusLg),
-            border: dark ? Border.all(color: AppColors.borderDark) : null,
-            boxShadow: dark ? AppMetrics.shadowCardDark : AppMetrics.shadowCard,
-          ),
           child: Row(
             children: [
               Container(
@@ -195,14 +191,18 @@ class _HistoryCard extends StatelessWidget {
                           : careerName,
                       style: AppTypography.title.copyWith(
                         height: 1.15,
-                        color: dark ? AppColors.textPrimaryDark : AppColors.textPrimary,
+                        color: dark
+                            ? AppColors.textPrimaryDark
+                            : AppColors.textPrimary,
                       ),
                     ),
                     const SizedBox(height: 6),
                     Text(
                       '${createdAt == null ? 'Fecha no disponible' : AppDateUtils.formatFullDate(createdAt)} · Perfil ${holland == null || holland.isEmpty ? '—' : holland}',
                       style: AppTypography.caption.copyWith(
-                        color: dark ? AppColors.textSecondaryDark : AppColors.textSecondary,
+                        color: dark
+                            ? AppColors.textSecondaryDark
+                            : AppColors.textSecondary,
                       ),
                     ),
                     const SizedBox(height: 6),
@@ -212,14 +212,16 @@ class _HistoryCard extends StatelessWidget {
                         const SizedBox(width: 4),
                         Text(
                           syncLabel,
-                          style: AppTypography.caption.copyWith(color: syncColor),
+                          style:
+                              AppTypography.caption.copyWith(color: syncColor),
                         ),
                         if (onRetrySync != null)
                           TextButton(
                             onPressed: onRetrySync,
                             style: TextButton.styleFrom(
                               visualDensity: VisualDensity.compact,
-                              padding: const EdgeInsets.symmetric(horizontal: 8),
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 8),
                             ),
                             child: const Text('Reintentar'),
                           ),
@@ -230,9 +232,12 @@ class _HistoryCard extends StatelessWidget {
               ),
               const SizedBox(width: 10),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
                 decoration: BoxDecoration(
-                  color: dark ? AppColors.primaryOnDarkContainer : AppColors.secondaryLight,
+                  color: dark
+                      ? AppColors.primaryOnDarkContainer
+                      : AppColors.secondaryLight,
                   borderRadius: BorderRadius.circular(AppMetrics.radiusChip),
                 ),
                 child: Text(
@@ -253,7 +258,8 @@ class _HistoryCard extends StatelessWidget {
   void _showDetails(BuildContext context, Map<String, dynamic> item) {
     final dark = Theme.of(context).brightness == Brightness.dark;
     final textColor = dark ? AppColors.textPrimaryDark : AppColors.textPrimary;
-    final secondaryColor = dark ? AppColors.textSecondaryDark : AppColors.textSecondary;
+    final secondaryColor =
+        dark ? AppColors.textSecondaryDark : AppColors.textSecondary;
     final ranking = _decodeRanking(item['full_ranking_json']);
     final scores = <String, double>{
       'R': _toDouble(item['score_r']),
@@ -276,7 +282,8 @@ class _HistoryCard extends StatelessWidget {
         builder: (context, controller) => Container(
           decoration: BoxDecoration(
             color: Theme.of(context).colorScheme.surface,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(AppMetrics.radiusLg)),
+            borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(AppMetrics.radiusLg)),
           ),
           child: ListView(
             controller: controller,
@@ -300,7 +307,8 @@ class _HistoryCard extends StatelessWidget {
               const SizedBox(height: 5),
               Text(
                 item['top_career_name']?.toString() ?? 'Resultado vocacional',
-                style: AppTypography.body.copyWith(fontSize: 16, color: secondaryColor),
+                style: AppTypography.body
+                    .copyWith(fontSize: 16, color: secondaryColor),
               ),
               const SizedBox(height: 22),
               Text(
@@ -328,35 +336,40 @@ class _HistoryCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 10),
                 ...ranking.take(3).map(
-                  (career) => Container(
-                    margin: const EdgeInsets.only(bottom: 10),
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.surfaceContainerHighest,
-                      borderRadius: BorderRadius.circular(AppMetrics.radiusMd),
-                    ),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            career.name,
-                            style: AppTypography.bodyStrong.copyWith(
-                              fontWeight: FontWeight.w700,
-                              color: textColor,
+                      (career) => Container(
+                        margin: const EdgeInsets.only(bottom: 10),
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: Theme.of(context)
+                              .colorScheme
+                              .surfaceContainerHighest,
+                          borderRadius:
+                              BorderRadius.circular(AppMetrics.radiusMd),
+                        ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                career.name,
+                                style: AppTypography.bodyStrong.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                  color: textColor,
+                                ),
+                              ),
                             ),
-                          ),
+                            Text(
+                              '${career.affinity.round()}%',
+                              style: AppTypography.bodyStrong.copyWith(
+                                fontWeight: FontWeight.w700,
+                                color: dark
+                                    ? AppColors.primaryOnDark
+                                    : AppColors.primary,
+                              ),
+                            ),
+                          ],
                         ),
-                        Text(
-                          '${career.affinity.round()}%',
-                          style: AppTypography.bodyStrong.copyWith(
-                            fontWeight: FontWeight.w700,
-                            color: dark ? AppColors.primaryOnDark : AppColors.primary,
-                          ),
-                        ),
-                      ],
+                      ),
                     ),
-                  ),
-                ),
               ],
             ],
           ),
@@ -371,7 +384,8 @@ class _ScoreBar extends StatelessWidget {
   final double value;
   final bool dark;
 
-  const _ScoreBar({required this.code, required this.value, required this.dark});
+  const _ScoreBar(
+      {required this.code, required this.value, required this.dark});
 
   @override
   Widget build(BuildContext context) {
@@ -396,7 +410,8 @@ class _ScoreBar extends StatelessWidget {
               child: LinearProgressIndicator(
                 value: normalized,
                 minHeight: 8,
-                backgroundColor: dark ? AppColors.borderDark : AppColors.blue100,
+                backgroundColor:
+                    dark ? AppColors.borderDark : AppColors.blue100,
                 valueColor: AlwaysStoppedAnimation(
                   dark ? AppColors.primaryOnDark : AppColors.primary,
                 ),

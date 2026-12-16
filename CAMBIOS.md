@@ -16,7 +16,11 @@ Correcciones detectadas en una corrida debug real en dispositivo (Moto G84 5G): 
 
 ### Verificación
 - Corrida en dispositivo real con la URL HTTPS de ngrok y API key cargada; la línea de salvamento de BD de la revisión anterior se ejecutó sin errores en el teléfono.
-- Tras los arreglos: `flutter analyze` sin issues y suite completa en verde (24/24). El resto del log de la corrida (Impeller/Vulkan, propiedades del vendor, teclado, jank del primer frame en debug) es ruido del sistema, no de la app.
+- Tras los arreglos: `flutter analyze` sin issues y suite completa en verde (24/24). El resto del log de la corrida (Impeller/Vulkan, propiedades del vendor, teclado, jank del primer frame en debug) es ruido del sistema, no de la app. Una segunda corrida en el mismo dispositivo confirmó que ya no salen ni las excepciones de `ListTile` ni el aviso de bloqueo de BD.
+
+### Ajustes visuales de la misma revisión (capturas del dispositivo)
+- **Letras recortadas en botones**: con la escala de fuente del teléfono, el texto excedía la altura fija de 52 (48 en «Ir al sitio oficial») y el botón lo cortaba por arriba/abajo descentrado. Ahora los botones usan altura **mínima** (`minimumSize`) con padding vertical menor: crecen si la letra viene grande en vez de recortar (`primary_button.dart`, «Continuar» y botones del diálogo de salida en `test_page.dart`, «Ir al sitio oficial» en `career_ranking_page.dart`); `AppTypography.button` gana `height: 1.2` y el tema baja su padding vertical de 15 a 12. El texto de `PrimaryButton` además es `Flexible` con elipsis a una línea para no desbordar en pantallas angostas.
+- **Tarjeta del historial gris**: `_HistoryCard` usaba su propio `Material`+`Container` en vez del componente común. Ahora usa `InstitutionalCard` (la misma tarjeta blanca con sombra del perfil), conservando el toque, el estado de envío y el reintentar.
 
 ---
 

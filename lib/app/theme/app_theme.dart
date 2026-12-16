@@ -14,12 +14,10 @@ class AppTheme {
   static ThemeData get dark => _theme(Brightness.dark);
 
   static TextTheme _textTheme(bool dark) {
-    final textPrimary = dark
-        ? AppColors.textPrimaryDark
-        : AppColors.textPrimary;
-    final textSecondary = dark
-        ? AppColors.textSecondaryDark
-        : AppColors.textSecondary;
+    final textPrimary =
+        dark ? AppColors.textPrimaryDark : AppColors.textPrimary;
+    final textSecondary =
+        dark ? AppColors.textSecondaryDark : AppColors.textSecondary;
     return TextTheme(
       displayLarge: AppTypography.display.copyWith(
         fontSize: 32,
@@ -31,7 +29,8 @@ class AppTheme {
         fontSize: 18,
         color: textPrimary,
       ),
-      titleLarge: AppTypography.title.copyWith(fontSize: 17, color: textPrimary),
+      titleLarge:
+          AppTypography.title.copyWith(fontSize: 17, color: textPrimary),
       titleMedium: AppTypography.title.copyWith(color: textPrimary),
       titleSmall: AppTypography.title.copyWith(
         fontSize: 14,
@@ -49,18 +48,14 @@ class AppTheme {
   static ThemeData _theme(Brightness brightness) {
     final dark = brightness == Brightness.dark;
     final background = dark ? AppColors.backgroundDark : AppColors.background;
-    final surface = dark
-        ? AppColors.cardBackgroundDark
-        : AppColors.cardBackground;
-    final surfaceVariant = dark
-        ? AppColors.surfaceVariantDark
-        : AppColors.surfaceVariant;
-    final textPrimary = dark
-        ? AppColors.textPrimaryDark
-        : AppColors.textPrimary;
-    final textSecondary = dark
-        ? AppColors.textSecondaryDark
-        : AppColors.textSecondary;
+    final surface =
+        dark ? AppColors.cardBackgroundDark : AppColors.cardBackground;
+    final surfaceVariant =
+        dark ? AppColors.surfaceVariantDark : AppColors.surfaceVariant;
+    final textPrimary =
+        dark ? AppColors.textPrimaryDark : AppColors.textPrimary;
+    final textSecondary =
+        dark ? AppColors.textSecondaryDark : AppColors.textSecondary;
     final border = dark ? AppColors.borderDark : AppColors.borderGray;
 
     final scheme = ColorScheme.fromSeed(
@@ -69,20 +64,16 @@ class AppTheme {
     ).copyWith(
       primary: AppColors.primary,
       onPrimary: AppColors.onPrimary,
-      primaryContainer: dark
-          ? AppColors.primaryOnDarkContainer
-          : AppColors.primaryLight,
-      onPrimaryContainer: dark
-          ? AppColors.primaryOnDark
-          : AppColors.primaryDarker,
+      primaryContainer:
+          dark ? AppColors.primaryOnDarkContainer : AppColors.primaryLight,
+      onPrimaryContainer:
+          dark ? AppColors.primaryOnDark : AppColors.primaryDarker,
       secondary: AppColors.secondary,
       onSecondary: Colors.white,
-      secondaryContainer: dark
-          ? AppColors.primaryOnDarkContainer
-          : AppColors.secondaryLight,
-      onSecondaryContainer: dark
-          ? AppColors.primaryOnDark
-          : AppColors.primaryDarker,
+      secondaryContainer:
+          dark ? AppColors.primaryOnDarkContainer : AppColors.secondaryLight,
+      onSecondaryContainer:
+          dark ? AppColors.primaryOnDark : AppColors.primaryDarker,
       surface: surface,
       onSurface: textPrimary,
       onSurfaceVariant: textSecondary,
@@ -110,7 +101,7 @@ class AppTheme {
           disabledBackgroundColor: AppColors.primary.withValues(alpha: .45),
           disabledForegroundColor: Colors.white70,
           elevation: dark ? 0 : 1,
-          padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 15),
+          padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(AppMetrics.radiusButton),
           ),
@@ -265,7 +256,8 @@ class AppTheme {
       ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
-        backgroundColor: dark ? AppColors.surfaceVariantDark : AppColors.gray900,
+        backgroundColor:
+            dark ? AppColors.surfaceVariantDark : AppColors.gray900,
         contentTextStyle: AppTypography.body.copyWith(color: Colors.white),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppMetrics.radiusMd),

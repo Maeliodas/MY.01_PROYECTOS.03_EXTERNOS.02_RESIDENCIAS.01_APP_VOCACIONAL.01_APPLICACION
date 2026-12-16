@@ -85,6 +85,7 @@ abstract class AppTypography {
     fontSize: 15,
     fontWeight: FontWeight.w700,
     letterSpacing: .2,
+    height: 1.2,
   );
 
   /// Insignia / chip pequeño.
@@ -106,6 +107,5 @@ abstract class AppTypography {
   );
 
   /// Variante para fondo oscuro (resuelve colores de texto).
-  static TextStyle displayDark(Color color) =>
-      display.copyWith(color: color);
+  static TextStyle displayDark(Color color) => display.copyWith(color: color);
 }

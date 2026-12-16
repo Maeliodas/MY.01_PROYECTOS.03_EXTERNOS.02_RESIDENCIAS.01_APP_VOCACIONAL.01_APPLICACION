@@ -91,13 +91,14 @@ class _TestPageState extends ConsumerState<TestPage> {
                 const SizedBox(height: 18),
                 SizedBox(
                   width: double.infinity,
-                  height: AppMetrics.buttonHeight,
                   child: ElevatedButton(
                     onPressed: () => Navigator.pop(dialogContext, false),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: AppColors.primary,
                       foregroundColor: AppColors.onPrimary,
                       elevation: 2,
+                      minimumSize: const Size(0, AppMetrics.buttonHeight),
+                      padding: const EdgeInsets.symmetric(vertical: 14),
                       shape: RoundedRectangleBorder(
                           borderRadius:
                               BorderRadius.circular(AppMetrics.radiusButton)),
@@ -110,10 +111,11 @@ class _TestPageState extends ConsumerState<TestPage> {
                 const SizedBox(height: 10),
                 SizedBox(
                   width: double.infinity,
-                  height: AppMetrics.buttonHeight,
                   child: FilledButton.tonal(
                     onPressed: () => Navigator.pop(dialogContext, true),
                     style: FilledButton.styleFrom(
+                        minimumSize: const Size(0, AppMetrics.buttonHeight),
+                        padding: const EdgeInsets.symmetric(vertical: 14),
                         shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(
                                 AppMetrics.radiusButton))),
@@ -309,7 +311,6 @@ class _TestPageState extends ConsumerState<TestPage> {
                             const SizedBox(height: AppMetrics.xl),
                             SizedBox(
                               width: double.infinity,
-                              height: AppMetrics.buttonHeight,
                               child: ElevatedButton(
                                 onPressed: _advancing
                                     ? null
@@ -356,6 +357,10 @@ class _TestPageState extends ConsumerState<TestPage> {
                                   foregroundColor: AppColors.onPrimary,
                                   elevation: 3,
                                   shadowColor: AppColors.primary,
+                                  minimumSize:
+                                      const Size(0, AppMetrics.buttonHeight),
+                                  padding:
+                                      const EdgeInsets.symmetric(vertical: 14),
                                   shape: RoundedRectangleBorder(
                                       borderRadius: BorderRadius.circular(
                                           AppMetrics.radiusButton)),
