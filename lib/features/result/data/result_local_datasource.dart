@@ -60,19 +60,59 @@ class ResultLocalDatasource {
     );
   }
 
+  Future<bool> isSynced(String resultId) async {
+    final db = await _dbProvider.database;
+    final rows = await db.query(
+      Tables.results,
+      columns: ['is_synced'],
+      where: 'id = ?',
+      whereArgs: [resultId],
+      limit: 1,
+    );
+    if (rows.isEmpty) return false;
+    final value = rows.first['is_synced'];
+    return value == 1 || value?.toString() == '1';
+  }
+
+  /// Estado en cola por resultado (`pending` o `failed`). Los resultados
+  /// que no aparecen ya fueron confirmados por el servidor.
+  Future<Map<String, String>> getQueueStates() async {
+    final db = await _dbProvider.database;
+    final rows = await db.query(
+      Tables.syncQueue,
+      columns: ['id', 'status'],
+    );
+    return {
+      for (final row in rows)
+        row['id']?.toString() ?? '': row['status']?.toString() ?? 'pending',
+    }..remove('');
+  }
+
   Future<Map<String, dynamic>?> getLatestResult() async {
     final db = await _dbProvider.database;
     final results = await db.query(
       Tables.results,
-      orderBy: 'created_at DESC',
+      orderBy: 'created_at DESC, id DESC',
       limit: 1,
     );
     return results.isEmpty ? null : results.first;
   }
 
+  Future<Map<String, dynamic>?> getBySessionId(String sessionId) async {
+    final db = await _dbProvider.database;
+    final rows = await db.query(
+      Tables.results,
+      where: 'session_id = ?',
+      whereArgs: [sessionId],
+      orderBy: 'created_at DESC, id DESC',
+      limit: 1,
+    );
+    return rows.isEmpty ? null : rows.first;
+  }
+
   Future<List<Map<String, dynamic>>> getAllResults() async {
     final db = await _dbProvider.database;
-    return db.query(Tables.results, orderBy: 'created_at DESC');
+    return db.query(Tables.results, orderBy: 'created_at DESC, id DESC');
   }
 }
 

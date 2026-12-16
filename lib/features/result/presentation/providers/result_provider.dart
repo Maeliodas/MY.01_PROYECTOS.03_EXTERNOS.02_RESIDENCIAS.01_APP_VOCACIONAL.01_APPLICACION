@@ -26,6 +26,11 @@ final resultHistoryProvider = FutureProvider<List<Map<String, dynamic>>>((ref) {
   return ref.watch(resultDatasourceProvider).getAllResults();
 });
 
+/// Estado de envío en la cola local por resultado (`pending`/`failed`).
+final syncQueueStatesProvider = FutureProvider<Map<String, String>>((ref) {
+  return ref.watch(resultDatasourceProvider).getQueueStates();
+});
+
 final latestResultProvider = FutureProvider<ResultData?>((ref) async {
   final map = await ref.watch(resultDatasourceProvider).getLatestResult();
   if (map == null) return null;

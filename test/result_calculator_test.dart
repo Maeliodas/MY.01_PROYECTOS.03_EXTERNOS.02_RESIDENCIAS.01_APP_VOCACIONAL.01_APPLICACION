@@ -1,0 +1,116 @@
+import 'package:app_vocacional/core/constants/riasec_constants.dart';
+import 'package:app_vocacional/features/catalog/domain/models/catalog_models.dart';
+import 'package:app_vocacional/features/result/domain/services/result_calculator.dart';
+import 'package:app_vocacional/features/test/domain/models/question.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+Question _q(int id, RiasecDimension d) =>
+    Question(id: id, text: 'P$id', dimension: d);
+
+List<Question> _six() => [
+      _q(1, RiasecDimension.realistic),
+      _q(2, RiasecDimension.investigative),
+      _q(3, RiasecDimension.artistic),
+      _q(4, RiasecDimension.social),
+      _q(5, RiasecDimension.enterprising),
+      _q(6, RiasecDimension.conventional),
+    ];
+
+void main() {
+  group('ResultCalculator.calculate', () {
+    test('normaliza cada dimensión a la escala 0–50', () {
+      final questions = [
+        _q(1, RiasecDimension.realistic),
+        _q(2, RiasecDimension.realistic),
+        _q(3, RiasecDimension.investigative),
+      ];
+      final result = ResultCalculator.calculate(
+        {1: 10, 2: 0, 3: 10},
+        questions,
+      );
+      // R: promedio 5/10 -> 25; I: 10/10 -> 50; sin respuestas -> 0.
+      expect(result.scoreR, 25);
+      expect(result.scoreI, 50);
+      expect(result.scoreA, 0);
+      expect(result.hollandCode, 'IRA');
+    });
+
+    test('ignora respuestas de preguntas fuera del cuestionario', () {
+      final result = ResultCalculator.calculate(
+        {1: 10, 999: 10},
+        [_q(1, RiasecDimension.realistic)],
+      );
+      expect(result.scoreR, 50);
+      expect(result.scoreI, 0);
+    });
+
+    test('acota valores fuera del rango 0–10', () {
+      final result = ResultCalculator.calculate(
+        {1: 99, 2: -5},
+        [
+          _q(1, RiasecDimension.realistic),
+          _q(2, RiasecDimension.investigative),
+        ],
+      );
+      expect(result.scoreR, 50);
+      expect(result.scoreI, 0);
+    });
+
+    test('desempata el código Holland por el orden RIASEC', () {
+      final result = ResultCalculator.calculate(
+        {1: 10, 2: 10, 3: 10, 4: 10, 5: 10, 6: 10},
+        _six(),
+      );
+      expect(result.hollandCode, 'RIA');
+    });
+  });
+
+  group('ResultCalculator.calculateCareerMatches', () {
+    CareerCatalog career(
+      String id,
+      String code,
+      Map<String, double> weights,
+    ) =>
+        CareerCatalog(
+          id: id,
+          name: 'Carrera $id',
+          description: '',
+          hollandCode: code,
+          department: 'Dept',
+          weights: weights,
+          questionIds: const [],
+        );
+
+    test('ordena por afinidad y respeta el rango 0–100', () {
+      final questions = _six();
+      final riasec = ResultCalculator.calculate(
+        {1: 10, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0},
+        questions,
+      );
+      final matches = ResultCalculator.calculateCareerMatches(riasec, [
+        career('c1', 'C', {'C': 10}),
+        career('r1', 'R', {'R': 10}),
+      ]);
+      expect(matches.map((m) => m.careerId).toList(), ['r1', 'c1']);
+      for (final m in matches) {
+        expect(m.affinityPercentage, inInclusiveRange(0, 100));
+      }
+      expect(matches.first.affinityPercentage,
+          greaterThan(matches.last.affinityPercentage));
+    });
+
+    test('omite carreras sin código o sin nombre', () {
+      final riasec = ResultCalculator.calculate({1: 5}, _six());
+      final matches = ResultCalculator.calculateCareerMatches(riasec, [
+        career('x', '', {'R': 10}),
+        career('y', 'R', {'R': 10}),
+      ]);
+      expect(matches.map((m) => m.careerId).toList(), ['y']);
+    });
+
+    test('sin carreras devuelve lista vacía', () {
+      final riasec = ResultCalculator.calculate({1: 5}, _six());
+      expect(ResultCalculator.calculateCareerMatches(riasec, []), isEmpty);
+    });
+  });
+}

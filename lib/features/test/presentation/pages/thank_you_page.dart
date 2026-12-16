@@ -50,14 +50,13 @@ class _ThankYouPageState extends ConsumerState<ThankYouPage> {
       final ranking = ResultCalculator.calculateCareerMatches(
         riasec,
         careers,
-        answers: test.answers,
       );
       if (ranking.isEmpty) {
         if (mounted) setState(() => saving = false);
         return;
       }
-      final sessionId = test.sessionId ??
-          DateTime.now().millisecondsSinceEpoch.toString();
+      final sessionId =
+          test.sessionId ?? DateTime.now().millisecondsSinceEpoch.toString();
       // La pregunta abierta es obligatoria: si existe pregunta para el
       // departamento del top 1 y aún no hay respuesta, se regresa a ella.
       // Se fija el top calculado aquí para que coincida con lo guardado.
@@ -86,7 +85,12 @@ class _ThankYouPageState extends ConsumerState<ThankYouPage> {
         }
       }
       _setStatus('Guardando tu resultado…');
-      final resultId = await ref.read(resultDatasourceProvider).saveResult(
+      final datasource = ref.read(resultDatasourceProvider);
+      // Guardia de reentrada: si esta sesión ya guardó resultado, se
+      // reutiliza el mismo id en vez de duplicar historial y evaluación.
+      final existingResult = await datasource.getBySessionId(sessionId);
+      final resultId = existingResult?['id']?.toString() ??
+          await datasource.saveResult(
             sessionId: sessionId,
             scoreR: riasec.scoreR,
             scoreI: riasec.scoreI,
@@ -107,7 +111,13 @@ class _ThankYouPageState extends ConsumerState<ThankYouPage> {
                 .toList(),
           );
 
-      final profile = ref.read(profileProvider);
+      var profile = ref.read(profileProvider);
+      if (profile == null) {
+        // El perfil puede no haber terminado de cargar: se fuerza la carga
+        // antes de rendirse, para que el envío sí se intente o se encole.
+        await ref.read(profileProvider.notifier).loadProfile();
+        profile = ref.read(profileProvider);
+      }
       if (profile != null) {
         _setStatus('Enviando tu resultado…');
         await SyncService().processStudentResult(
@@ -120,7 +130,9 @@ class _ThankYouPageState extends ConsumerState<ThankYouPage> {
       }
       ref.invalidate(latestResultProvider);
       ref.invalidate(resultHistoryProvider);
-    } catch (_) {
+    } catch (error) {
+      debugPrint(
+          'ThankYouPage: no se pudo completar el guardado/envío: $error');
       // Se conserva el resultado local ya guardado (si existe) y se muestra
       // la pantalla para continuar; la cola reintentará el envío.
     }
@@ -188,8 +200,7 @@ class _ThankYouPageState extends ConsumerState<ThankYouPage> {
                 text: saving ? 'Procesando...' : 'Ver mis resultados',
                 icon: saving ? null : Icons.arrow_forward_rounded,
                 isLoading: saving,
-                onPressed:
-                    saving ? null : () => context.go('/result-analysis'),
+                onPressed: saving ? null : () => context.go('/result-analysis'),
               ),
               const SizedBox(height: 44),
               const InstitutionalFooter(showNames: false),

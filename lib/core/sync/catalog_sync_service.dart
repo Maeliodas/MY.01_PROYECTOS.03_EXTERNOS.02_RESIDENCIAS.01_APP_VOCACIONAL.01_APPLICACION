@@ -7,17 +7,38 @@ import '../network/dashboard_api.dart';
 import '../network/network_info.dart';
 
 class CatalogSyncService {
-  CatalogSyncService({DashboardApi? api, CatalogRepository? repository})
-      : _api = api ?? DashboardApi(),
-        _repository = repository ?? CatalogRepository();
+  CatalogSyncService({
+    DashboardApi? api,
+    CatalogRepository? repository,
+    Future<bool> Function()? hasBackend,
+  })  : _api = api ?? DashboardApi(),
+        _repository = repository ?? CatalogRepository(),
+        _hasBackend = hasBackend ?? NetworkInfo.hasBackendConnection;
 
   final DashboardApi _api;
   final CatalogRepository _repository;
+  final Future<bool> Function() _hasBackend;
+  Future<bool>? _inFlightDownload;
 
   /// Descarga el catálogo maestro del servidor institucional y lo guarda
   /// localmente. Si no hay conexión, se conserva el catálogo SQLite actual.
+  ///
+  /// Vuelo único: si otra sincronización ya está descargando (splash,
+  /// reintento en fondo, sync en vivo o botón manual), se comparte su
+  /// resultado en vez de descargar el snapshot dos veces.
   Future<bool> sync() async {
-    if (!await NetworkInfo.hasBackendConnection()) return false;
+    if (!await _hasBackend()) return false;
+    return _downloadAndApply();
+  }
+
+  /// Descarga y aplica el snapshot compartiendo la operación en curso.
+  Future<bool> _downloadAndApply() {
+    return _inFlightDownload ??= _downloadAndApplyInternal().whenComplete(() {
+      _inFlightDownload = null;
+    });
+  }
+
+  Future<bool> _downloadAndApplyInternal() async {
     await _flushSuggestionQueue();
     final snapshot = await _api.fetchCatalogSnapshot();
     if (snapshot == null) return false;
@@ -47,11 +68,18 @@ class CatalogSyncService {
   /// Devuelve true únicamente cuando se aplicó una versión nueva. Sin red
   /// devuelve false y todo queda para el siguiente arranque con red.
   Future<bool> checkAndSync() async {
-    if (!await NetworkInfo.hasBackendConnection()) return false;
+    if (!await _hasBackend()) return false;
     final remote = await _api.fetchCatalogVersion();
-    if (remote == null) return sync();
-    if (remote <= await getLocalCatalogVersion()) return false;
-    return sync();
+    // Sin endpoint de versión (panel viejo) se descarga directo, sin
+    // repetir el chequeo de salud que sync() ya hizo innecesario.
+    if (remote == null) return _downloadAndApply();
+    if (CatalogRepository.isCatalogUpToDate(
+      await getLocalCatalogVersion(),
+      remote,
+    )) {
+      return false;
+    }
+    return _downloadAndApply();
   }
 
   /// Envía una propuesta de lengua/idioma. Si el servidor no está disponible,
@@ -59,28 +87,34 @@ class CatalogSyncService {
   Future<bool> suggest({required String kind, required String name}) async {
     final raw = name.trim().replaceAll(RegExp(r'\s+'), ' ');
     final lower = raw.toLowerCase();
-    final clean = lower.isEmpty ? '' : lower[0].toUpperCase() + lower.substring(1);
+    final clean =
+        lower.isEmpty ? '' : lower[0].toUpperCase() + lower.substring(1);
     if (clean.isEmpty) return false;
-    if (await NetworkInfo.hasBackendConnection()) {
+    if (await _hasBackend()) {
       final sent = await _api.sendCatalogSuggestion(kind: kind, name: clean);
       if (sent) return true;
     }
     final db = await AppDatabase.instance.database;
     await db.insert(
       Tables.catalogSuggestionQueue,
-      {'kind': kind, 'name': clean, 'created_at': DateTime.now().toIso8601String()},
+      {
+        'kind': kind,
+        'name': clean,
+        'created_at': DateTime.now().toIso8601String()
+      },
       conflictAlgorithm: ConflictAlgorithm.ignore,
     );
     return false;
   }
 
-
   /// Registra una escuela no encontrada asociada a su municipio. La fila local
   /// se conserva porque user_profile puede referenciarla mientras está pendiente.
-  Future<int?> suggestSchool({required String name, required String municipalityId}) async {
+  Future<int?> suggestSchool(
+      {required String name, required String municipalityId}) async {
     final raw = name.trim().replaceAll(RegExp(r'\s+'), ' ');
     final lower = raw.toLowerCase();
-    final clean = lower.isEmpty ? '' : lower[0].toUpperCase() + lower.substring(1);
+    final clean =
+        lower.isEmpty ? '' : lower[0].toUpperCase() + lower.substring(1);
     if (clean.length < 2) return null;
     final db = await AppDatabase.instance.database;
     await db.insert(
@@ -100,23 +134,34 @@ class CatalogSyncService {
       whereArgs: ['escuela', clean, municipalityId],
       limit: 1,
     );
-    if (await NetworkInfo.hasBackendConnection()) {
-      await _api.sendCatalogSuggestion(kind: 'escuela', name: clean, municipalityId: municipalityId);
+    if (await _hasBackend()) {
+      await _api.sendCatalogSuggestion(
+          kind: 'escuela', name: clean, municipalityId: municipalityId);
     }
     return rows.isEmpty ? null : (rows.first['id'] as num?)?.toInt();
   }
 
   Future<void> _flushSuggestionQueue() async {
-    final db = await AppDatabase.instance.database;
-    final rows = await db.query(Tables.catalogSuggestionQueue, orderBy: 'id ASC');
-    for (final row in rows) {
-      final id = row['id'];
-      final kind = row['kind']?.toString() ?? '';
-      final name = row['name']?.toString() ?? '';
-      if (kind.isEmpty || name.isEmpty) continue;
-      final municipalityId = row['municipality_id']?.toString();
-      final sent = await _api.sendCatalogSuggestion(kind: kind, name: name, municipalityId: municipalityId);
-      if (sent && kind != 'escuela') await db.delete(Tables.catalogSuggestionQueue, where: 'id = ?', whereArgs: [id]);
+    try {
+      final db = await AppDatabase.instance.database;
+      final rows =
+          await db.query(Tables.catalogSuggestionQueue, orderBy: 'id ASC');
+      for (final row in rows) {
+        final id = row['id'];
+        final kind = row['kind']?.toString() ?? '';
+        final name = row['name']?.toString() ?? '';
+        if (kind.isEmpty || name.isEmpty) continue;
+        final municipalityId = row['municipality_id']?.toString();
+        final sent = await _api.sendCatalogSuggestion(
+            kind: kind, name: name, municipalityId: municipalityId);
+        if (sent && kind != 'escuela') {
+          await db.delete(Tables.catalogSuggestionQueue,
+              where: 'id = ?', whereArgs: [id]);
+        }
+      }
+    } catch (_) {
+      // La cola se reintenta en el siguiente sync; un fallo aquí nunca
+      // debe bloquear la descarga de catálogos.
     }
   }
 }

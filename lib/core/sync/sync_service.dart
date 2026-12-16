@@ -10,12 +10,24 @@ import '../network/network_info.dart';
 import 'sync_queue.dart';
 
 class SyncService {
-  SyncService({DashboardApi? api}) : _api = api ?? DashboardApi();
+  SyncService({
+    DashboardApi? api,
+    SyncQueue? queue,
+    ResultLocalDatasource? results,
+    TestLocalDatasource? tests,
+    Future<bool> Function()? hasBackend,
+  })  : _api = api ?? DashboardApi(),
+        _queue = queue ?? SyncQueue(),
+        _results = results ?? ResultLocalDatasource(),
+        _tests = tests ?? TestLocalDatasource(),
+        _hasBackend = hasBackend ?? NetworkInfo.hasBackendConnection;
 
   final DashboardApi _api;
-  final SyncQueue _queue = SyncQueue();
-  final ResultLocalDatasource _results = ResultLocalDatasource();
-  final TestLocalDatasource _tests = TestLocalDatasource();
+  final SyncQueue _queue;
+  final ResultLocalDatasource _results;
+  final TestLocalDatasource _tests;
+  final Future<bool> Function() _hasBackend;
+  bool _processingQueue = false;
 
   Future<bool> processStudentResult({
     required String resultId,
@@ -42,12 +54,42 @@ class SyncService {
     } catch (_) {
       storedKinds = const [];
     }
+    // Respaldo por catálogo: si falta la fila relacional del perfil, el tipo
+    // se lee de la tabla de lenguas por id (los ids `lan_...` del panel no
+    // distinguen lengua/idioma por prefijo).
+    final catalogKindById = <String, String>{};
+    try {
+      final db = await AppDatabase.instance.database;
+      final ids = profile.languageIds
+          .where((id) => id.isNotEmpty && !id.contains('_custom_'))
+          .toSet();
+      if (ids.isNotEmpty) {
+        final rows = await db.query(
+          Tables.languages,
+          columns: ['id', 'type'],
+          where: 'id IN (${List.filled(ids.length, '?').join(',')})',
+          whereArgs: ids.toList(),
+        );
+        for (final row in rows) {
+          final id = row['id']?.toString() ?? '';
+          final type = row['type']?.toString() ?? '';
+          if (id.isNotEmpty && (type == 'idioma' || type == 'lengua')) {
+            catalogKindById[id] = type;
+          }
+        }
+      }
+    } catch (_) {
+      // Sin catálogo disponible se conserva el respaldo por prefijo.
+    }
+
     for (var index = 0; index < profile.languagesList.length; index++) {
       final name = profile.languagesList[index];
       final stored = index < storedKinds.length ? storedKinds[index] : '';
+      final rawId =
+          index < profile.languageIds.length ? profile.languageIds[index] : '';
       final kind = stored == 'idioma' || stored == 'lengua'
           ? stored
-          : _fallbackKind(index < profile.languageIds.length ? profile.languageIds[index] : '');
+          : (catalogKindById[rawId] ?? _fallbackKind(rawId));
       if (kind == 'idioma') {
         idiomas.add(name);
       } else {
@@ -95,44 +137,76 @@ class SyncService {
       'completed_at': DateTime.now().toIso8601String(),
     };
 
-    if (await NetworkInfo.hasBackendConnection()) {
-      final success = await _api.sendEvaluation(payload);
-      if (success) {
-        await _results.markSynced(resultId);
-        return true;
-      }
-    }
-
+    // Primero a la cola: si el usuario cierra la app durante el intento de
+    // envío, el payload ya quedó persistido y se reintenta al reabrir en
+    // vez de perderse (el servidor deduplica por result_id si llegó).
     await _queue.addToQueue(
       id: resultId,
       sessionId: sessionId,
       payload: payload,
     );
+
+    if (await _hasBackend()) {
+      final success = await _api.sendEvaluation(payload);
+      if (success) {
+        await _queue.remove(resultId);
+        await _results.markSynced(resultId);
+        return true;
+      }
+    }
     return false;
   }
 
   /// Solo por compatibilidad con ids antiguos o personalizados sin fila
   /// relacional. Los ids del panel (`lan_...`) no distinguen por prefijo.
-  String _fallbackKind(String id) => id.startsWith('idioma_') ? 'idioma' : 'lengua';
+  String _fallbackKind(String id) =>
+      id.startsWith('idioma_') ? 'idioma' : 'lengua';
 
   static const int maxQueueAttempts = 5;
 
   Future<void> syncPendingQueue() async {
-    if (!await NetworkInfo.hasBackendConnection()) return;
-
-    final pending = await _queue.getPendingItems();
-    for (final item in pending) {
-      if (item.attempts >= maxQueueAttempts) {
-        await _queue.markFailed(item.id);
-        continue;
+    // Vuelo único: arranque, reintentos manuales y fondos no procesan la
+    // cola en paralelo (evita envíos duplicados del mismo payload).
+    if (_processingQueue) return;
+    if (!await _hasBackend()) return;
+    _processingQueue = true;
+    try {
+      final pending = await _queue.getPendingItems();
+      for (final item in pending) {
+        if (item.attempts >= maxQueueAttempts) {
+          await _queue.markFailed(item.id);
+          continue;
+        }
+        final success = await _api.sendEvaluation(item.payload);
+        if (success) {
+          await _queue.remove(item.id);
+          await _results.markSynced(item.id);
+        } else if (item.attempts + 1 >= maxQueueAttempts) {
+          // Al agotar los intentos queda como fallido visible en el historial
+          // (nunca se borra el payload sin confirmación del servidor).
+          await _queue.markFailed(item.id);
+        } else {
+          await _queue.incrementAttempts(item.id, item.attempts);
+        }
       }
-      final success = await _api.sendEvaluation(item.payload);
-      if (success) {
-        await _queue.remove(item.id);
-        await _results.markSynced(item.id);
-      } else {
-        await _queue.incrementAttempts(item.id, item.attempts);
-      }
+    } finally {
+      _processingQueue = false;
     }
+  }
+
+  /// Reintento manual de un envío desde el historial: regresa a pendiente
+  /// con intentos en cero y procesa la cola. Devuelve si el servidor ya
+  /// confirmó ese resultado.
+  Future<bool> retryItem(String resultId) async {
+    await _queue.resetAttempts(resultId);
+    await syncPendingQueue();
+    return _results.isSynced(resultId);
+  }
+
+  /// Reintento manual de todos los envíos fallidos.
+  Future<int> retryFailed() async {
+    final reactivated = await _queue.resetFailed();
+    if (reactivated > 0) await syncPendingQueue();
+    return reactivated;
   }
 }

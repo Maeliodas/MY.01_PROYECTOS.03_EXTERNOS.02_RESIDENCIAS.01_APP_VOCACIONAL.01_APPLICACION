@@ -83,7 +83,6 @@ class _OpenQuestionPageState extends ConsumerState<OpenQuestionPage> {
             final ranking = ResultCalculator.calculateCareerMatches(
               riasec,
               careers,
-              answers: test.answers,
             );
 
             if (ranking.isEmpty) {

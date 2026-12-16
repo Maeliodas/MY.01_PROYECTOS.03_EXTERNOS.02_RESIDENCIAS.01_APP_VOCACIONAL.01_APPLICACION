@@ -3,15 +3,6 @@ import 'dart:io';
 import '../constants/app_constants.dart';
 
 class NetworkInfo {
-  static Future<bool> hasConnection() async {
-    try {
-      final result = await InternetAddress.lookup('google.com');
-      return result.isNotEmpty && result[0].rawAddress.isNotEmpty;
-    } on SocketException catch (_) {
-      return false;
-    }
-  }
-
   /// Verifica contra el backend real (panel web, p. ej. túnel ngrok) en vez
   /// de un host externo. Evita falsos positivos cuando hay internet pero el
   /// túnel está caído, y falsos negativos en redes que bloquean Google.

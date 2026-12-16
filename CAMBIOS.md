@@ -4,7 +4,87 @@
 > no se crean archivos nuevos por subversión. El `README.md` principal solo
 > resume los cambios principales de la versión actual.
 
-## 1.4.0-0 (actual)
+## 1.4.0-3 (actual)
+
+Versión **1**, sub modificación semigrande **4**, subcambios menores **0**, revisión **3**.
+Correcciones detectadas en una corrida debug real en dispositivo (Moto G84 5G): la consola marcaba dos problemas repetidos y un aviso del sistema. Ninguno tumbaba la app, pero dejaban la experiencia trabada o sin respuesta visual.
+
+### Problemas vistos en el log y su arreglo
+- **Excepción repetida «ListTile background may be invisible»**: las tarjetas institucionales pintaban su fondo **encima** del área de toque, así que el efecto al tocar opciones dentro de tarjetas (interruptores de Ajustes, «¿Hablas alguna lengua…?» en registro) no se veía y en debug la consola se llenaba de excepciones. Arreglo en `institutional_components.dart`: la tarjeta ahora envuelve su contenido en un `Material` transparente **dentro** de la decoración; el efecto de toque se pinta sobre la tarjeta, como en los menús que ya funcionaban.
+- **«Database has been locked for 0:00:10»**: al aplicar un snapshot nuevo del catálogo (~14 mil UPSERTs) se guardaba fila por fila reteniendo la BD más de 10 s; las consultas de la pantalla esperaban detrás. Arreglo en `catalog_repository.dart`: los UPSERTs se envían en lotes de 500 dentro de la misma transacción (misma atomicidad, un viaje por lote en vez de uno por fila).
+- **`OnBackInvokedCallback is not enabled`** (aviso de Android): activado `android:enableOnBackInvokedCallback="true"` en el manifiesto principal, que habilita el gesto atrás predictivo del sistema.
+
+### Verificación
+- Corrida en dispositivo real con la URL HTTPS de ngrok y API key cargada; la línea de salvamento de BD de la revisión anterior se ejecutó sin errores en el teléfono.
+- Tras los arreglos: `flutter analyze` sin issues y suite completa en verde (24/24). El resto del log de la corrida (Impeller/Vulkan, propiedades del vendor, teclado, jank del primer frame en debug) es ruido del sistema, no de la app. Una segunda corrida en el mismo dispositivo confirmó que ya no salen ni las excepciones de `ListTile` ni el aviso de bloqueo de BD.
+
+### Ajustes visuales de la misma revisión (capturas del dispositivo)
+- **Letras recortadas en botones**: con la escala de fuente del teléfono, el texto excedía la altura fija de 52 (48 en «Ir al sitio oficial») y el botón lo cortaba por arriba/abajo descentrado. Ahora los botones usan altura **mínima** (`minimumSize`) con padding vertical menor: crecen si la letra viene grande en vez de recortar (`primary_button.dart`, «Continuar» y botones del diálogo de salida en `test_page.dart`, «Ir al sitio oficial» en `career_ranking_page.dart`); `AppTypography.button` gana `height: 1.2` y el tema baja su padding vertical de 15 a 12. El texto de `PrimaryButton` además es `Flexible` con elipsis a una línea para no desbordar en pantallas angostas.
+- **Tarjeta del historial gris**: `_HistoryCard` usaba su propio `Material`+`Container` en vez del componente común. Ahora usa `InstitutionalCard` (la misma tarjeta blanca con sombra del perfil), conservando el toque, el estado de envío y el reintentar.
+
+---
+
+## 1.4.0-2 (anterior)
+
+Versión **1**, sub modificación semigrande **4**, subcambios menores **0**, revisión **2**.
+Blindaje frente a acciones del usuario y a prueba de cambios de versión de la BD de catálogo, sin tocar el flujo que ya funciona: los envíos se encolan antes de intentar (cerrar la app ya no puede perder una evaluación), la BD reemplaza su asset sin perder jamás los datos del usuario, y los catálogos se descargan una sola vez aunque coincidan splash, fondo, sync en vivo y botón manual.
+
+### Dependencias
+- `pubspec.lock`: actualización dentro de las constraints ya declaradas (36 paquetes; p. ej. `http`, `sqflite`, `uuid` a su menor/patch más nuevo resoluble). Los majors de `flutter_riverpod` (3.x) y `go_router` (18.x) quedan congelados a propósito: exigen migración de código y son proyecto posterior a residencias.
+- `sqflite_common_ffi` en `dev_dependencies` (solo pruebas de escritorio; no viaja en el APK, sin impacto en compilaciones).
+
+### Blindaje frente al usuario
+- `sync_service.dart`: el envío de una evaluación entra **primero** a la cola y solo después se intenta en el momento; si el usuario cierra la app durante el intento, al reabrir la cola reenvía (el servidor deduplica por `result_id`). `syncPendingQueue()` además es de vuelo único (arranque y reintentos manuales ya no procesan en paralelo).
+- `test_page.dart`: el botón «Continuar ›» se deshabilita mientras guarda (doble toque ya no salta preguntas) y si el guardado falla muestra aviso sin avanzar.
+- `test_provider.dart`: `answerQuestion`/`nextQuestion`/`completeTest` persisten en BD **antes** de actualizar el estado en memoria (un fallo de escritura ya no pierde el avance en silencio).
+- `thank_you_page.dart` + `result_local_datasource.dart`: guardia de reentrada por sesión (`getBySessionId`); reentrar a la pantalla de gracias reutiliza el mismo resultado en vez de duplicar historial y evaluación.
+- `splash_page.dart` + `catalog_live_sync.dart`: tras sincronizar también se invalida `municipalitiesProvider` (permanecía con datos viejos hasta reiniciar).
+
+### Base de datos a prueba de cambio de versión de asset
+- Nuevo `lib/core/database/db_salvage.dart`: al reemplazar la BD local por una versión nueva del asset, `AppDatabase` primero salva las tablas de usuario (`user_profile`, `user_languages`, `test_sessions`, `test_answers`, `career_open_answers`, `test_results`, `sync_queue`, `catalog_suggestion_queue`) y las llaves locales de `content_metadata` (`server_catalog_version`, `active_session_id`), y las restaura en la BD nueva en una sola transacción, filtrando columnas/tablas que el esquema nuevo ya no tenga (se omite sin romper). Los catálogos no se salvan: los posee el asset y la sincronización. El camino normal no cambia (primer inicio copia el asset; sin cambio de versión no se toca nada), pero subir `_assetDbVersion` ya no borra los datos del usuario.
+- Prueba con BDs temporales reales: esquema viejo → esquema nuevo sin una columna y sin una tabla → perfil, respuestas, resultados, cola y metadata sobreviven intactos.
+
+### Sincronización de catálogos optimizada
+- `catalog_sync_service.dart`: vuelo único en la descarga/aplicación del snapshot (splash acotado, reintento en fondo, sync en vivo cada 5 min, al reanudar y botón manual comparten la misma operación en vez de descargar dos veces); el fallback de `checkAndSync()` cuando falta el endpoint de versión ya no repite el chequeo `/health`; un fallo al vaciar la cola de sugerencias ya no bloquea la descarga de catálogos (la cola se reintenta en el siguiente sync).
+
+### Pruebas y verificación
+- Suite de 12 a **24 pruebas** (nuevas: `sync_service_test.dart` encolar→enviar/reintento/agotar intentos con fakes inyectados; `catalog_sync_service_test.dart` vuelo único y decisión de versión; `db_salvage_test.dart` con `sqflite_common_ffi`). `flutter analyze` sin issues; asset verificado intacto (`integrity_check`, conteos).
+- Sigue pendiente (consciente, sin tocar): migrar Riverpod/go_router majors, las migraciones formales `onCreate`/`onUpgrade` de sqflite (sustitutas del salvamento cuando se reescriba la capa de BD) y la prueba del APK en dispositivo físico (en esta máquina no hay Android SDK).
+
+---
+
+## 1.4.0-1 (anterior)
+
+Versión **1**, sub modificación semigrande **4**, subcambios menores **0**, revisión **1**.
+Endurecimiento de sincronización y datos sin tocar el flujo que ya funciona: el splash usa el chequeo ligero de versión, el historial muestra el estado de envío con reintento manual, y Android solo permite HTTP plano en builds debug/profile (release exige HTTPS).
+
+### Sincronización de catálogos y envíos
+- `splash_page.dart`: el arranque usa `checkAndSync()` (versión ligera) en vez de descargar el snapshot completo en cada apertura; el snapshot solo baja si hay versión nueva o el panel viejo no expone `/api/catalog-version`.
+- `catalog_repository.dart` + `catalog_sync_service.dart`: nueva decisión pura `isCatalogUpToDate(local, remote)`; una versión remota **menor** (reinicio de BD del panel) también fuerza sincronización, ya no queda atrapada la copia local.
+- `sync_service.dart` / `sync_queue.dart`: al agotar los 5 intentos la evaluación queda `failed` **visible** (el payload nunca se borra sin confirmación del servidor); nuevos `retryItem()` / `retryFailed()` con intentos en cero.
+- `test_history_page.dart` + `result_provider.dart`: cada evaluación muestra su estado («Enviado al panel», «Pendiente de envío», «No enviado») con botón **Reintentar** cuando está en cola; `is_synced` por fin se lee en la interfaz.
+- `dashboard_api.dart`: los fallos (HTTP 401/500, timeouts, sin red) se registran con `debugPrint` por método; las firmas no cambian.
+- `thank_you_page.dart`: si el perfil aún no cargó, se fuerza `loadProfile()` antes de enviar/encolar (ya no se pierde el envío en silencio); el `catch` final deja diagnóstico en consola.
+- `sync_service.dart`: el tipo lengua/idioma se resuelve también desde la tabla `languages` por id cuando falta la fila relacional del perfil (los ids `lan_...` del panel no se distinguen por prefijo).
+
+### Datos y cálculo
+- `catalog_repository.dart`: `getSchools(municipalityId)` excluye escuelas con `municipality_id NULL` («Globales») al filtrar por municipio.
+- `result_calculator.dart`: fuera los parámetros sin uso `answers`/`questionIds` en `calculateCareerMatches`/`_calculateAffinity` (y sus callers); comentario corregido a la fórmula real **72 % perfil vectorial + 28 % congruencia Holland** (las preguntas por carrera no suman puntos).
+- `result_local_datasource.dart`: `isSynced()` y `getQueueStates()`; desempate estable `created_at DESC, id DESC` en listados de resultados.
+
+### Limpieza y Android
+- Fuera código muerto: `lib/core/database/database_seed.dart` (nunca se invocaba) y `NetworkInfo.hasConnection()` (sin uso; la verificación vigente es contra `/health` del panel).
+- `assets/database/app_vocacional_catalog.db`: se elimina el `active_session_id` residual de `content_metadata`; conteos intactos (32 estados, 2,469 municipios, 13,347 escuelas, 29 lenguas, 11 carreras, 30 preguntas) y `server_catalog_version` sigue en 1.
+- `android/app/src/main/res/xml/network_security_config.xml` (nuevo), referenciado **solo** desde los manifiestos `debug`/`profile`: HTTP plano permitido en desarrollo (emulador/LAN). El manifiesto principal no lo referencia, así que en release el tráfico claro queda bloqueado y la entrega va por HTTPS (ngrok/dominio con `--dart-define`).
+
+### Pruebas
+- Nueva carpeta `test/` con 12 pruebas: `result_calculator_test.dart` (normalización 0–50, código Holland con desempate RIASEC, acotamiento 0–10, orden y rango de afinidad) y `catalog_version_test.dart` (decisión de versión, incluido el caso de reinicio de BD). `flutter analyze` sin issues y 12/12 tests en verde.
+- Pendiente de verificación en equipo con Android SDK/dispositivo: el build APK (aquí no hay SDK) para confirmar la fusión de manifiestos.
+- Pendiente consciente y sin tocar: la migración de BD local sin pérdida de datos al subir la versión del asset (sigue la copia del asset); no se aplica hasta poder probarla en dispositivo con datos reales.
+
+---
+
+## 1.4.0-0 (anterior)
 
 Versión **1**, sub modificación semigrande **4**, subcambios menores **0**, revisión **0**.
 Unificación de catálogos institucional (app y panel): misma estructura y datos en SQLite de la app y MySQL del panel.

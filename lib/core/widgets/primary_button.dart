@@ -22,13 +22,17 @@ class PrimaryButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return SizedBox(
       width: double.infinity,
-      height: AppMetrics.buttonHeight,
       child: ElevatedButton(
         style: ElevatedButton.styleFrom(
           backgroundColor: AppColors.primary,
           foregroundColor: AppColors.onPrimary,
           disabledBackgroundColor: AppColors.primary.withValues(alpha: 0.45),
           elevation: 1,
+          // Altura mínima, no fija: el botón crece si el texto del sistema
+          // viene más grande (escala de fuente del teléfono) en vez de
+          // recortar las letras.
+          minimumSize: const Size(0, AppMetrics.buttonHeight),
+          padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(AppMetrics.radiusButton),
           ),
@@ -46,11 +50,16 @@ class PrimaryButton extends StatelessWidget {
             : Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Text(
-                    text.toUpperCase(),
-                    style: AppTypography.button.copyWith(
-                      letterSpacing: .8,
-                      color: AppColors.onPrimary,
+                  Flexible(
+                    child: Text(
+                      text.toUpperCase(),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.center,
+                      style: AppTypography.button.copyWith(
+                        letterSpacing: .8,
+                        color: AppColors.onPrimary,
+                      ),
                     ),
                   ),
                   if (icon != null) ...[

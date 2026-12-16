@@ -17,6 +17,7 @@ class TestPage extends ConsumerStatefulWidget {
 
 class _TestPageState extends ConsumerState<TestPage> {
   double value = 5;
+  bool _advancing = false;
 
   Future<bool> _confirmExit() async {
     final state = ref.read(testProvider);
@@ -47,7 +48,8 @@ class _TestPageState extends ConsumerState<TestPage> {
                         : AppColors.secondaryLight,
                     shape: BoxShape.circle,
                   ),
-                  child: Icon(Icons.pause_rounded, color: accentColor, size: 34),
+                  child:
+                      Icon(Icons.pause_rounded, color: accentColor, size: 34),
                 ),
                 const SizedBox(height: 18),
                 Text('¿Deseas salir?',
@@ -64,11 +66,9 @@ class _TestPageState extends ConsumerState<TestPage> {
                   padding:
                       const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
                   decoration: BoxDecoration(
-                    color: dark
-                        ? AppColors.surfaceVariantDark
-                        : AppColors.blue50,
-                    borderRadius:
-                        BorderRadius.circular(AppMetrics.radiusLg),
+                    color:
+                        dark ? AppColors.surfaceVariantDark : AppColors.blue50,
+                    borderRadius: BorderRadius.circular(AppMetrics.radiusLg),
                   ),
                   child: Row(children: [
                     Expanded(
@@ -91,13 +91,14 @@ class _TestPageState extends ConsumerState<TestPage> {
                 const SizedBox(height: 18),
                 SizedBox(
                   width: double.infinity,
-                  height: AppMetrics.buttonHeight,
                   child: ElevatedButton(
                     onPressed: () => Navigator.pop(dialogContext, false),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: AppColors.primary,
                       foregroundColor: AppColors.onPrimary,
                       elevation: 2,
+                      minimumSize: const Size(0, AppMetrics.buttonHeight),
+                      padding: const EdgeInsets.symmetric(vertical: 14),
                       shape: RoundedRectangleBorder(
                           borderRadius:
                               BorderRadius.circular(AppMetrics.radiusButton)),
@@ -110,10 +111,11 @@ class _TestPageState extends ConsumerState<TestPage> {
                 const SizedBox(height: 10),
                 SizedBox(
                   width: double.infinity,
-                  height: AppMetrics.buttonHeight,
                   child: FilledButton.tonal(
                     onPressed: () => Navigator.pop(dialogContext, true),
                     style: FilledButton.styleFrom(
+                        minimumSize: const Size(0, AppMetrics.buttonHeight),
+                        padding: const EdgeInsets.symmetric(vertical: 14),
                         shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(
                                 AppMetrics.radiusButton))),
@@ -155,7 +157,8 @@ class _TestPageState extends ConsumerState<TestPage> {
           child: Padding(
             padding: const EdgeInsets.all(24),
             child: Text(
-              state.error ?? 'No hay preguntas disponibles en la base de datos.',
+              state.error ??
+                  'No hay preguntas disponibles en la base de datos.',
               textAlign: TextAlign.center,
             ),
           ),
@@ -180,7 +183,8 @@ class _TestPageState extends ConsumerState<TestPage> {
     final dark = Theme.of(context).brightness == Brightness.dark;
     final titleColor = dark ? AppColors.textPrimaryDark : AppColors.textPrimary;
     final accentColor = dark ? AppColors.primaryOnDark : AppColors.primary;
-    final qIndex = state.currentIndex.clamp(0, state.questions.length - 1).toInt();
+    final qIndex =
+        state.currentIndex.clamp(0, state.questions.length - 1).toInt();
     final q = state.questions[qIndex];
     return PopScope(
       canPop: false,
@@ -206,7 +210,9 @@ class _TestPageState extends ConsumerState<TestPage> {
                 children: [
                   Row(children: [
                     AppBackButton(onPressed: () async {
-                      if (await _confirmExit() && context.mounted) context.pop();
+                      if (await _confirmExit() && context.mounted) {
+                        context.pop();
+                      }
                     }),
                     Text(AppConstants.appName,
                         style: AppTypography.headline
@@ -226,15 +232,13 @@ class _TestPageState extends ConsumerState<TestPage> {
                       ]),
                   const SizedBox(height: 9),
                   ClipRRect(
-                    borderRadius:
-                        BorderRadius.circular(AppMetrics.radiusChip),
+                    borderRadius: BorderRadius.circular(AppMetrics.radiusChip),
                     child: LinearProgressIndicator(
                       value: state.progress,
                       minHeight: 10,
                       backgroundColor:
                           dark ? AppColors.borderDark : AppColors.blue100,
-                      valueColor:
-                          AlwaysStoppedAnimation<Color>(accentColor),
+                      valueColor: AlwaysStoppedAnimation<Color>(accentColor),
                     ),
                   ),
                   const SizedBox(height: AppMetrics.xxl + AppMetrics.sm),
@@ -249,35 +253,40 @@ class _TestPageState extends ConsumerState<TestPage> {
                                 textAlign: TextAlign.center,
                                 style: AppTypography.display
                                     .copyWith(fontSize: 24, color: titleColor)),
-                            const SizedBox(height: AppMetrics.xxl + AppMetrics.sm),
-                            Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                              const _ScaleIcon(
-                                  icon: Icons.block_rounded,
-                                  label: 'NADA',
-                                  active: false),
-                              const SizedBox(width: AppMetrics.xxl + AppMetrics.sm),
-                              Container(
-                                width: 78,
-                                height: 78,
-                                alignment: Alignment.center,
-                                decoration: BoxDecoration(
-                                  color: dark
-                                      ? AppColors.primaryOnDarkContainer
-                                      : AppColors.blue100,
-                                  shape: BoxShape.circle,
-                                ),
-                                child: Text(value.round().toString(),
-                                    style: TextStyle(
-                                        fontSize: 38,
-                                        fontWeight: FontWeight.w700,
-                                        color: accentColor)),
-                              ),
-                              const SizedBox(width: AppMetrics.xxl + AppMetrics.sm),
-                              const _ScaleIcon(
-                                  icon: Icons.input_rounded,
-                                  label: 'MUCHO',
-                                  active: true),
-                            ]),
+                            const SizedBox(
+                                height: AppMetrics.xxl + AppMetrics.sm),
+                            Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  const _ScaleIcon(
+                                      icon: Icons.block_rounded,
+                                      label: 'NADA',
+                                      active: false),
+                                  const SizedBox(
+                                      width: AppMetrics.xxl + AppMetrics.sm),
+                                  Container(
+                                    width: 78,
+                                    height: 78,
+                                    alignment: Alignment.center,
+                                    decoration: BoxDecoration(
+                                      color: dark
+                                          ? AppColors.primaryOnDarkContainer
+                                          : AppColors.blue100,
+                                      shape: BoxShape.circle,
+                                    ),
+                                    child: Text(value.round().toString(),
+                                        style: TextStyle(
+                                            fontSize: 38,
+                                            fontWeight: FontWeight.w700,
+                                            color: accentColor)),
+                                  ),
+                                  const SizedBox(
+                                      width: AppMetrics.xxl + AppMetrics.sm),
+                                  const _ScaleIcon(
+                                      icon: Icons.input_rounded,
+                                      label: 'MUCHO',
+                                      active: true),
+                                ]),
                             const SizedBox(height: AppMetrics.xl),
                             SliderTheme(
                               data: SliderTheme.of(context).copyWith(
@@ -302,31 +311,56 @@ class _TestPageState extends ConsumerState<TestPage> {
                             const SizedBox(height: AppMetrics.xl),
                             SizedBox(
                               width: double.infinity,
-                              height: AppMetrics.buttonHeight,
                               child: ElevatedButton(
-                                onPressed: () async {
-                                  await ref
-                                      .read(testProvider.notifier)
-                                      .answerQuestion(value);
-                                  final done = await ref
-                                      .read(testProvider.notifier)
-                                      .nextQuestion();
-                                  if (!context.mounted) return;
-                                  if (done) {
-                                    context.go('/open-question');
-                                  } else {
-                                    final nextState = ref.read(testProvider);
-                                    final nextId = nextState
-                                        .questions[nextState.currentIndex].id;
-                                    setState(() => value =
-                                        nextState.answers[nextId] ?? 5);
-                                  }
-                                },
+                                onPressed: _advancing
+                                    ? null
+                                    : () async {
+                                        setState(() => _advancing = true);
+                                        try {
+                                          await ref
+                                              .read(testProvider.notifier)
+                                              .answerQuestion(value);
+                                          final done = await ref
+                                              .read(testProvider.notifier)
+                                              .nextQuestion();
+                                          if (!context.mounted) return;
+                                          if (done) {
+                                            context.go('/open-question');
+                                          } else {
+                                            final nextState =
+                                                ref.read(testProvider);
+                                            final nextId = nextState
+                                                .questions[
+                                                    nextState.currentIndex]
+                                                .id;
+                                            setState(() => value =
+                                                nextState.answers[nextId] ?? 5);
+                                          }
+                                        } catch (_) {
+                                          if (context.mounted) {
+                                            ScaffoldMessenger.of(context)
+                                                .showSnackBar(
+                                              const SnackBar(
+                                                content: Text(
+                                                    'No se pudo guardar tu respuesta. Inténtalo de nuevo.'),
+                                              ),
+                                            );
+                                          }
+                                        } finally {
+                                          if (mounted) {
+                                            setState(() => _advancing = false);
+                                          }
+                                        }
+                                      },
                                 style: ElevatedButton.styleFrom(
                                   backgroundColor: AppColors.primary,
                                   foregroundColor: AppColors.onPrimary,
                                   elevation: 3,
                                   shadowColor: AppColors.primary,
+                                  minimumSize:
+                                      const Size(0, AppMetrics.buttonHeight),
+                                  padding:
+                                      const EdgeInsets.symmetric(vertical: 14),
                                   shape: RoundedRectangleBorder(
                                       borderRadius: BorderRadius.circular(
                                           AppMetrics.radiusButton)),
@@ -356,7 +390,8 @@ class _ScaleIcon extends StatelessWidget {
   final IconData icon;
   final String label;
   final bool active;
-  const _ScaleIcon({required this.icon, required this.label, required this.active});
+  const _ScaleIcon(
+      {required this.icon, required this.label, required this.active});
   @override
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
@@ -369,12 +404,8 @@ class _ScaleIcon extends StatelessWidget {
         height: 50,
         decoration: BoxDecoration(
           color: active
-              ? (dark
-                  ? AppColors.primaryOnDarkContainer
-                  : AppColors.blue100)
-              : (dark
-                  ? AppColors.surfaceVariantDark
-                  : AppColors.blue50),
+              ? (dark ? AppColors.primaryOnDarkContainer : AppColors.blue100)
+              : (dark ? AppColors.surfaceVariantDark : AppColors.blue50),
           shape: BoxShape.circle,
         ),
         child: Icon(icon, color: active ? accentColor : secondaryColor),

@@ -182,7 +182,10 @@ class InstitutionalCard extends StatelessWidget {
         border: dark ? Border.all(color: AppColors.borderDark) : null,
         boxShadow: dark ? AppMetrics.shadowCardDark : AppMetrics.shadowCard,
       ),
-      child: child,
+      // Material transparente DENTRO de la decoración: los ListTile hijos
+      // pintan su fondo/splash sobre este Material y no bajo el Container
+      // (evita el assert «ListTile background may be invisible»).
+      child: Material(color: Colors.transparent, child: child),
     );
     return Material(
       color: Colors.transparent,

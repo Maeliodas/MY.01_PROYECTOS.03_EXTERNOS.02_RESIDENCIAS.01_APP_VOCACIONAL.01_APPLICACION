@@ -1,11 +1,11 @@
 <div align="center">
   <img src="assets/branding/app_logo_light.png" alt="App Vocacional ITTUX" width="160"/>
 
-  # App Vocacional ITTUX 1.3.3
+  # App Vocacional ITTUX 1.4.0
 
   **Descubre tu camino** — Orientación vocacional con modelo RIASEC / Holland, operación offline-first y panel institucional en tiempo real.
 
-  [![release](https://img.shields.io/badge/release-1.3.3--11-1B396A?style=for-the-badge)](.)
+  [![release](https://img.shields.io/badge/release-1.4.0--3-1B396A?style=for-the-badge)](.)
   [![flutter](https://img.shields.io/badge/Flutter-3.x-02569B?style=for-the-badge&logo=flutter&logoColor=white)](.)
   [![dart](https://img.shields.io/badge/Dart-%5E3.2-0175C2?style=for-the-badge&logo=dart&logoColor=white)](.)
   [![node](https://img.shields.io/badge/Node.js-Express_4-339933?style=for-the-badge&logo=node.js&logoColor=white)](admin_panel/)
@@ -32,9 +32,9 @@
 | 📝 Test RIASEC | 30 reactivos offline, puntajes 0–50 por dimensión y código Holland de 3 letras |
 | 🎯 Ranking de carreras | Afinidad por perfil vectorial + congruencia hexagonal Holland, top 3 con enlaces TecNM |
 | 💬 Pregunta abierta | Obligatoria (mín. 10 caracteres), ligada al departamento del top 1; no modifica puntaje y no se puede saltar por URL |
-| 🏫 Catálogos vivos | Versionados con atajo por versión y UPSERT rápido: sync acotado en arranque, en vivo al reanudar/cada 5 min, manual en Ajustes |
+| 🏫 Catálogos vivos | Versionados con atajo por versión y UPSERT rápido: chequeo ligero en arranque (descarga solo si hay versión nueva), en vivo al reanudar/cada 5 min, manual en Ajustes |
 | 🗣️ Lenguas e idiomas | Clasificación por tipo relacional + sugerencias ciudadanas con aprobación administrativa |
-| 📴 Offline-first | SQLite local precargado, verificación contra el backend (`/health`), colas de envío con tope de reintentos |
+| 📴 Offline-first | SQLite local precargado, verificación contra el backend (`/health`), colas de envío con tope de reintentos y estado visible en el historial (pendiente/no enviado con reintento manual) |
 | 🖥️ Panel web | CRUD de catálogos, dashboard en vivo (Socket.IO), filtros, revisión de sugerencias, reportes PDF y endpoint ligero de versión |
 | 🔒 Datos | UTF-8/utf8mb4 integral, bajas lógicas (`active=0`) que no rompen históricos, IDs de resultado UUID |
 | 🎨 Tema institucional | Sistema de diseño TecNM Pantone 294 C `#1B396A`, claro/oscuro responsivo, tipografía **Noto Sans** y logotipos oficiales (ver [Rediseño visual](#-rediseño-visual-institucional)) |
@@ -166,8 +166,8 @@ Panel en `http://localhost:8080` · Salud en `GET /health`. Detalle completo en 
 
 ## 🔢 Versionado
 
-Esquema `1.3.3-11` → versión **1**, sub modificación semigrande **3**, subcambios menores **3**, revisión **11**.
-Rediseño de módulo tema: suma a **Z** y a **R** (+1 cada uno sobre `1.3.2-10`).
+Esquema `1.4.0-3` → versión **1**, sub modificación semigrande **4**, subcambios menores **0**, revisión **3**.
+Revisión 3: correcciones de una corrida real en dispositivo (Moto G84, debug): efecto de toque visible en tarjetas con opciones, guardado del catálogo por lotes (la pantalla ya no espera ~10 s tras descargar novedades) y gesto atrás predictivo de Android activado (detalle en `CAMBIOS.md`).
 
 Detalle de esta versión en [`CAMBIOS.md`](CAMBIOS.md) (sección superior = revisión actual).
 
@@ -176,6 +176,8 @@ Detalle de esta versión en [`CAMBIOS.md`](CAMBIOS.md) (sección superior = revi
 - [x] Chequeo ligero de versión de catálogo + sync en vivo
 - [x] Paleta institucional azul TecNM 294 C `#1B396A` (claro/oscuro responsivo)
 - [x] Rediseño visual integral: sistema de diseño, Noto Sans, logotipos oficiales en todas las pantallas, onboarding y avatar rediseñados, burbuja de ayuda social
+- [x] Estado de envío visible en el historial con reintento manual y suite inicial de pruebas (`flutter test`)
+- [x] Blindaje de datos del usuario: envío encolado antes de intentar, salvamento automático al cambiar la versión del asset y una sola descarga de catálogos a la vez
 - [ ] Generación del seed SQLite desde MySQL (`npm run export:seed`)
 - [ ] Actualización del APK por Drive (endpoint `app-status` + instalador)
 - [ ] Higiene del repo (sacar `node_modules` del tracking)
@@ -187,5 +189,5 @@ Detalle de esta versión en [`CAMBIOS.md`](CAMBIOS.md) (sección superior = revi
   &nbsp;&nbsp;
   <img src="assets/institution/ITTUX.png" height="50"/>
   <br/>
-  <sub>Instituto Tecnológico de Tuxtepec · App Vocacional ITTUX 1.3.3-11 · Uso institucional</sub>
+  <sub>Instituto Tecnológico de Tuxtepec · App Vocacional ITTUX 1.4.0-3 · Uso institucional</sub>
 </div>

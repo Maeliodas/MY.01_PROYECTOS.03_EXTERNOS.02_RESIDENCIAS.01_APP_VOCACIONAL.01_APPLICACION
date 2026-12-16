@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 import '../constants/app_constants.dart';
@@ -24,8 +25,13 @@ class DashboardApi {
             body: jsonEncode(payload),
           )
           .timeout(const Duration(seconds: 10));
-      return response.statusCode >= 200 && response.statusCode < 300;
-    } catch (_) {
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        debugPrint('DashboardApi.sendEvaluation: HTTP ${response.statusCode}');
+        return false;
+      }
+      return true;
+    } catch (error) {
+      debugPrint('DashboardApi.sendEvaluation: $error');
       return false;
     }
   }
@@ -38,10 +44,14 @@ class DashboardApi {
             headers: _headers,
           )
           .timeout(const Duration(seconds: 12));
-      if (response.statusCode < 200 || response.statusCode >= 300) return null;
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        debugPrint('DashboardApi.fetchCatalogSnapshot: HTTP ${response.statusCode}');
+        return null;
+      }
       final decoded = jsonDecode(response.body);
       return decoded is Map ? Map<String, dynamic>.from(decoded) : null;
-    } catch (_) {
+    } catch (error) {
+      debugPrint('DashboardApi.fetchCatalogSnapshot: $error');
       return null;
     }
   }
@@ -56,12 +66,16 @@ class DashboardApi {
             headers: _headers,
           )
           .timeout(const Duration(seconds: 8));
-      if (response.statusCode < 200 || response.statusCode >= 300) return null;
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        debugPrint('DashboardApi.fetchCatalogVersion: HTTP ${response.statusCode}');
+        return null;
+      }
       final decoded = jsonDecode(response.body);
       if (decoded is! Map) return null;
       final version = decoded['version'];
       return version is num ? version.toInt() : int.tryParse('$version');
-    } catch (_) {
+    } catch (error) {
+      debugPrint('DashboardApi.fetchCatalogVersion: $error');
       return null;
     }
   }
@@ -79,8 +93,13 @@ class DashboardApi {
             body: jsonEncode({'kind': kind, 'name': name, if (municipalityId != null) 'municipality_id': municipalityId}),
           )
           .timeout(const Duration(seconds: 10));
-      return response.statusCode >= 200 && response.statusCode < 300;
-    } catch (_) {
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        debugPrint('DashboardApi.sendCatalogSuggestion: HTTP ${response.statusCode}');
+        return false;
+      }
+      return true;
+    } catch (error) {
+      debugPrint('DashboardApi.sendCatalogSuggestion: $error');
       return false;
     }
   }

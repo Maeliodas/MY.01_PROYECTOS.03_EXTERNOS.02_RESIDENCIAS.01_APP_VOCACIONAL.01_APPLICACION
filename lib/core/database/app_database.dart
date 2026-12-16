@@ -1,8 +1,11 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:path/path.dart';
 import 'package:sqflite/sqflite.dart';
+
+import 'db_salvage.dart';
 
 class AppDatabase {
   AppDatabase._();
@@ -39,6 +42,12 @@ class AppDatabase {
 
   /// Copia la base preconstruida desde assets la primera vez, o cuando la
   /// versión del asset difiere de la que ya está instalada en el dispositivo.
+  ///
+  /// Al reemplazar (cambio de versión del asset) PRIMERO se salvan las
+  /// tablas de usuario de la BD anterior y se restauran en la nueva
+  /// (ver DbSalvage): los catálogos los posee el asset/sync, pero el
+  /// perfil, los resultados y las colas del usuario nunca se pierden
+  /// por un cambio de versión de la BD de catálogo.
   Future<void> _ensureAssetDb(String dbPath) async {
     final dbFile = File(dbPath);
     final marker = File('$dbPath.version');
@@ -48,6 +57,21 @@ class AppDatabase {
     final upToDate =
         await dbFile.exists() && installedVersion == '$_assetDbVersion';
     if (upToDate) return;
+
+    // Salvar los datos de usuario de la versión anterior, si existe.
+    SalvagedUserData? salvaged;
+    if (await dbFile.exists()) {
+      try {
+        final oldDb = await openDatabase(dbPath, readOnly: true);
+        try {
+          salvaged = await DbSalvage.readAll(oldDb);
+        } finally {
+          await oldDb.close();
+        }
+      } catch (error) {
+        debugPrint('AppDatabase: no se pudo salvar la BD anterior: $error');
+      }
+    }
 
     final data = await rootBundle.load(_assetPath);
     final bytes = data.buffer.asUint8List(
@@ -65,5 +89,27 @@ class AppDatabase {
 
     await dbFile.writeAsBytes(bytes, flush: true);
     await marker.writeAsString('$_assetDbVersion', flush: true);
+
+    // Restaurar el perfil, resultados y colas del usuario en la BD nueva.
+    if (salvaged != null) {
+      try {
+        final newDb = await openDatabase(
+          dbPath,
+          onConfigure: (db) async {
+            await db.execute('PRAGMA foreign_keys = ON');
+          },
+        );
+        try {
+          final counts = await DbSalvage.restore(newDb, salvaged);
+          debugPrint('AppDatabase: datos de usuario salvados: $counts');
+        } finally {
+          await newDb.close();
+        }
+      } catch (error) {
+        debugPrint(
+          'AppDatabase: no se pudieron restaurar los datos salvados: $error',
+        );
+      }
+    }
   }
 }
