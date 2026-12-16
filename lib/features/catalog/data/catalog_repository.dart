@@ -20,7 +20,8 @@ class CatalogRepository {
 
   Future<List<StateCatalog>> getStates() async {
     final db = await AppDatabase.instance.database;
-    final rows = await db.query(Tables.states, where: 'active = 1', orderBy: 'name COLLATE NOCASE');
+    final rows = await db.query(Tables.states,
+        where: 'active = 1', orderBy: 'name COLLATE NOCASE');
     return rows.map(StateCatalog.fromMap).toList();
   }
 
@@ -30,7 +31,8 @@ class CatalogRepository {
       Tables.municipalities,
       where: 'state_id = ? AND active = 1',
       whereArgs: [stateId],
-      orderBy: "CASE WHEN name = 'Otro municipio' THEN 1 ELSE 0 END, name COLLATE NOCASE",
+      orderBy:
+          "CASE WHEN name = 'Otro municipio' THEN 1 ELSE 0 END, name COLLATE NOCASE",
     );
     return rows.map(Municipality.fromMap).toList();
   }
@@ -137,9 +139,31 @@ class CatalogRepository {
         List<String> keyColumns,
       ) async {
         if (raw is! List) return;
+        // Lotes dentro de la misma transacción: un solo viaje al canal por
+        // lote en vez de uno por fila. Aplicar ~14k UPSERTs uno a uno
+        // retenía la BD >10s (aviso «database has been locked») y dejaba
+        // las consultas de la UI esperando detrás de la transacción.
+        var batch = txn.batch();
+        var pending = 0;
+        var lastValues = <String, Object?>{};
+        Future<void> flushBatch() async {
+          if (pending == 0) return;
+          try {
+            await batch.commit(noResult: true);
+          } catch (e) {
+            throw StateError(
+              'Catálogo $table '
+              '(${keyColumns.map((k) => lastValues[k]).join('/')}, lote de $pending filas): $e',
+            );
+          }
+          batch = txn.batch();
+          pending = 0;
+        }
+
         for (final item in raw) {
           if (item is! Map) continue;
           final values = Map<String, Object?>.from(item);
+          lastValues = values;
           for (final key in keyColumns) {
             if (values[key] == null) {
               throw StateError(
@@ -152,31 +176,28 @@ class CatalogRepository {
           final placeholders = List.filled(cols.length, '?').join(',');
           // UPSERT en una sola sentencia (sin REPLACE para no disparar
           // cascadas de FK sobre resultados históricos).
-          final updatable =
-              cols.where((c) => !keyColumns.contains(c)).toList();
+          final updatable = cols.where((c) => !keyColumns.contains(c)).toList();
           final sql = updatable.isEmpty
               ? 'INSERT OR IGNORE INTO $table (${cols.join(',')}) VALUES ($placeholders)'
               : 'INSERT INTO $table (${cols.join(',')}) VALUES ($placeholders) '
                   'ON CONFLICT(${keyColumns.join(',')}) DO UPDATE SET '
                   '${updatable.map((c) => '$c=excluded.$c').join(',')}';
-          try {
-            await txn.rawInsert(sql, args);
-          } catch (e) {
-            throw StateError(
-              'Catálogo $table '
-              '(${keyColumns.map((k) => values[k]).join('/')}): $e',
-            );
-          }
+          batch.rawInsert(sql, args);
+          pending++;
+          if (pending >= 500) await flushBatch();
         }
+        await flushBatch();
       }
 
       await upsertList(Tables.states, snapshot['states'], const ['id']);
-      await upsertList(Tables.municipalities, snapshot['municipalities'], const ['id']);
+      await upsertList(
+          Tables.municipalities, snapshot['municipalities'], const ['id']);
       await upsertList(Tables.schools, snapshot['schools'], const ['id']);
       await upsertList(Tables.languages, snapshot['languages'], const ['id']);
       await upsertList(Tables.questions, snapshot['questions'], const ['id']);
       await upsertList(Tables.careers, snapshot['careers'], const ['id']);
-      await upsertList(Tables.departmentQuestions, snapshot['department_questions'], const ['department']);
+      await upsertList(Tables.departmentQuestions,
+          snapshot['department_questions'], const ['department']);
       await upsertList(
         Tables.careerWeights,
         snapshot['career_weights'],
@@ -198,5 +219,4 @@ class CatalogRepository {
       }
     });
   }
-
 }

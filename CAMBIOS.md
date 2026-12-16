@@ -4,7 +4,23 @@
 > no se crean archivos nuevos por subversión. El `README.md` principal solo
 > resume los cambios principales de la versión actual.
 
-## 1.4.0-2 (actual)
+## 1.4.0-3 (actual)
+
+Versión **1**, sub modificación semigrande **4**, subcambios menores **0**, revisión **3**.
+Correcciones detectadas en una corrida debug real en dispositivo (Moto G84 5G): la consola marcaba dos problemas repetidos y un aviso del sistema. Ninguno tumbaba la app, pero dejaban la experiencia trabada o sin respuesta visual.
+
+### Problemas vistos en el log y su arreglo
+- **Excepción repetida «ListTile background may be invisible»**: las tarjetas institucionales pintaban su fondo **encima** del área de toque, así que el efecto al tocar opciones dentro de tarjetas (interruptores de Ajustes, «¿Hablas alguna lengua…?» en registro) no se veía y en debug la consola se llenaba de excepciones. Arreglo en `institutional_components.dart`: la tarjeta ahora envuelve su contenido en un `Material` transparente **dentro** de la decoración; el efecto de toque se pinta sobre la tarjeta, como en los menús que ya funcionaban.
+- **«Database has been locked for 0:00:10»**: al aplicar un snapshot nuevo del catálogo (~14 mil UPSERTs) se guardaba fila por fila reteniendo la BD más de 10 s; las consultas de la pantalla esperaban detrás. Arreglo en `catalog_repository.dart`: los UPSERTs se envían en lotes de 500 dentro de la misma transacción (misma atomicidad, un viaje por lote en vez de uno por fila).
+- **`OnBackInvokedCallback is not enabled`** (aviso de Android): activado `android:enableOnBackInvokedCallback="true"` en el manifiesto principal, que habilita el gesto atrás predictivo del sistema.
+
+### Verificación
+- Corrida en dispositivo real con la URL HTTPS de ngrok y API key cargada; la línea de salvamento de BD de la revisión anterior se ejecutó sin errores en el teléfono.
+- Tras los arreglos: `flutter analyze` sin issues y suite completa en verde (24/24). El resto del log de la corrida (Impeller/Vulkan, propiedades del vendor, teclado, jank del primer frame en debug) es ruido del sistema, no de la app.
+
+---
+
+## 1.4.0-2 (anterior)
 
 Versión **1**, sub modificación semigrande **4**, subcambios menores **0**, revisión **2**.
 Blindaje frente a acciones del usuario y a prueba de cambios de versión de la BD de catálogo, sin tocar el flujo que ya funciona: los envíos se encolan antes de intentar (cerrar la app ya no puede perder una evaluación), la BD reemplaza su asset sin perder jamás los datos del usuario, y los catálogos se descargan una sola vez aunque coincidan splash, fondo, sync en vivo y botón manual.
