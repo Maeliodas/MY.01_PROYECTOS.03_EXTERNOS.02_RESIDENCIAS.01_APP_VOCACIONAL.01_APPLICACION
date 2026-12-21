@@ -333,48 +333,88 @@ class _SchoolDataPageState extends ConsumerState<SchoolDataPage> {
         return (a.variant ?? '').compareTo(b.variant ?? '');
       });
     }
-    return Wrap(
-      spacing: 8,
-      runSpacing: 8,
-      children: groups.values.map((group) {
-        final first = group.first;
-        Language? selectedRow;
-        for (final candidate in group) {
-          if (selectedLanguageIds.contains(candidate.id)) {
-            selectedRow = candidate;
-            break;
-          }
-        }
-        final selectedVariant = selectedRow?.variant;
-        final label = selectedVariant == null
-            ? first.name
-            : '${first.name} · $selectedVariant';
-        return FilterChip(
-          label: Text(label),
-          selected: selectedRow != null,
-          selectedColor: Theme.of(context).brightness == Brightness.dark
-              ? AppColors.primaryOnDarkContainer
-              : AppColors.secondaryLight,
-          onSelected: (value) async {
-            if (!value) {
-              setState(() {
-                for (final row in group) {
-                  selectedLanguageIds.remove(row.id);
-                  selectedLanguageVariants.remove(row.id);
+    // Lenguas ya elegidas que quedaron sin variante (la fila base): se les
+    // ofrece escribir la suya aunque el catálogo aún no la tenga dada de
+    // alta, sin obligar a cada toque a abrir un diálogo.
+    final selectedWithoutVariant = languages.where((l) {
+      if (!selectedLanguageIds.contains(l.id)) return false;
+      // Sin variante elegida, o la única variante registrada tampoco tiene
+      // por qué ser la suya: en ambos casos puede escribir la suya.
+      if (l.variant == null) return true;
+      return groups[l.name.toLowerCase()]?.length == 1;
+    }).toList();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: groups.values.map((group) {
+            final first = group.first;
+            Language? selectedRow;
+            for (final candidate in group) {
+              if (selectedLanguageIds.contains(candidate.id)) {
+                selectedRow = candidate;
+                break;
+              }
+            }
+            final selectedVariant = selectedRow?.variant;
+            final label = selectedVariant == null
+                ? first.name
+                : '${first.name} · $selectedVariant';
+            return FilterChip(
+              label: Text(label),
+              selected: selectedRow != null,
+              selectedColor: Theme.of(context).brightness == Brightness.dark
+                  ? AppColors.primaryOnDarkContainer
+                  : AppColors.secondaryLight,
+              onSelected: (value) async {
+                if (!value) {
+                  setState(() {
+                    for (final row in group) {
+                      selectedLanguageIds.remove(row.id);
+                      selectedLanguageVariants.remove(row.id);
+                    }
+                    selectedLanguageNames.remove(first.name);
+                  });
+                  return;
                 }
-                selectedLanguageNames.remove(first.name);
-              });
-              return;
-            }
-            final picked = group.length == 1
-                ? group.single
-                : await _pickLanguageVariant(group);
-            if (picked != null && mounted) {
-              _selectCatalogLanguage(group, picked);
-            }
-          },
-        );
-      }).toList(),
+                if (group.length == 1) {
+                  _selectCatalogLanguage(group, group.single);
+                  return;
+                }
+                final result = await _pickLanguageVariant(group);
+                if (result == null || !mounted) return;
+                if (result.writeOwn) {
+                  await _addVariantToExistingLanguage(group.first);
+                } else if (result.picked != null) {
+                  _selectCatalogLanguage(group, result.picked!);
+                }
+              },
+            );
+          }).toList(),
+        ),
+        for (final language in selectedWithoutVariant) ...[
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Flexible(
+                child: Text(
+                  language.variant == null
+                      ? '${language.name}: sin variante'
+                      : '${language.name} · ${language.variant}',
+                ),
+              ),
+              TextButton(
+                onPressed: _sendingSuggestion
+                    ? null
+                    : () => _addVariantToExistingLanguage(language),
+                child: const Text('Agregar mi variante'),
+              ),
+            ],
+          ),
+        ],
+      ],
     );
   }
 
@@ -390,22 +430,37 @@ class _SchoolDataPageState extends ConsumerState<SchoolDataPage> {
     });
   }
 
-  Future<Language?> _pickLanguageVariant(List<Language> group) {
-    return showDialog<Language>(
+  Future<({Language? picked, bool writeOwn})?> _pickLanguageVariant(
+    List<Language> group,
+  ) {
+    return showDialog<({Language? picked, bool writeOwn})>(
       context: context,
       builder: (dialogContext) => SimpleDialog(
         title: Text(group.first.name),
-        children: group
-            .map(
-              (row) => ListTile(
-                title: Text(row.variant ?? 'Sin variante'),
-                trailing: selectedLanguageIds.contains(row.id)
-                    ? const Icon(Icons.check_rounded)
-                    : null,
-                onTap: () => Navigator.pop(dialogContext, row),
+        children: [
+          ...group.map(
+            (row) => ListTile(
+              title: Text(row.variant ?? 'Sin variante'),
+              trailing: selectedLanguageIds.contains(row.id)
+                  ? const Icon(Icons.check_rounded)
+                  : null,
+              onTap: () => Navigator.pop(
+                dialogContext,
+                (picked: row, writeOwn: false),
               ),
-            )
-            .toList(),
+            ),
+          ),
+          const Divider(),
+          ListTile(
+            leading: const Icon(Icons.edit_outlined),
+            title: const Text('Escribir mi variante…'),
+            subtitle: const Text('Si hablas otra variante no listada'),
+            onTap: () => Navigator.pop(
+              dialogContext,
+              (picked: null, writeOwn: true),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -516,8 +571,29 @@ class _SchoolDataPageState extends ConsumerState<SchoolDataPage> {
     if (variantResult == null || !mounted) return;
     final variant = variantResult.isEmpty ? null : variantResult;
 
+    controller.clear();
+    await _registerCustomLanguage(
+      kind: kind,
+      name: name,
+      variant: variant,
+    );
+  }
+
+  /// Registra una lengua/idioma escrito por el usuario en el perfil (con su
+  /// variante) y la sugiere al panel. Si [replacesCatalogId] viene dado, la
+  /// fila base de catálogo elegida antes se retira para no duplicar el nombre.
+  Future<void> _registerCustomLanguage({
+    required String kind,
+    required String name,
+    String? variant,
+    String? replacesCatalogId,
+  }) async {
     final id = '${kind}_custom_${DateTime.now().microsecondsSinceEpoch}';
     setState(() {
+      if (replacesCatalogId != null) {
+        selectedLanguageIds.remove(replacesCatalogId);
+        selectedLanguageVariants.remove(replacesCatalogId);
+      }
       selectedLanguageIds.add(id);
       selectedLanguageNames.add(name);
       selectedLanguageVariants[id] = variant;
@@ -525,7 +601,6 @@ class _SchoolDataPageState extends ConsumerState<SchoolDataPage> {
       customLanguageNames[id] = name;
       _sendingSuggestion = true;
     });
-    controller.clear();
 
     final sent = await ref
         .read(catalogSyncServiceProvider)
@@ -540,6 +615,22 @@ class _SchoolDataPageState extends ConsumerState<SchoolDataPage> {
               : 'Se guardó en tu perfil. La sugerencia se enviará cuando el servidor esté disponible.',
         ),
       ),
+    );
+  }
+
+  /// La lengua sí está en el catálogo, pero su variante no: el usuario la
+  /// escribe aquí y reemplaza la selección base por la personalizada.
+  Future<void> _addVariantToExistingLanguage(Language language) async {
+    final variantResult = await _askCustomVariant(
+      name: language.name,
+      kind: language.type,
+    );
+    if (variantResult == null || variantResult.isEmpty || !mounted) return;
+    await _registerCustomLanguage(
+      kind: language.type,
+      name: language.name,
+      variant: variantResult,
+      replacesCatalogId: language.id,
     );
   }
 

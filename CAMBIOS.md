@@ -4,7 +4,22 @@
 > no se crean archivos nuevos por subversión. El `README.md` principal solo
 > resume los cambios principales de la versión actual.
 
-## 1.4.0-4 (actual)
+## 1.4.0-5 (actual)
+
+Versión **1**, sub modificación semigrande **4**, subcambios menores **0**, revisión **5**.
+Acceso directo para poner la variante cuando la lengua sí está en el catálogo pero su variante no: seleccionada la fila base (sin variante), debajo de los chips aparece «Nombre: sin variante» con el botón **«Agregar mi variante»**; al escribirla, la selección base se reemplaza por la personalizada (chip «Nombre · Variante», guardada en el perfil y sugerida con `variant` igual que una lengua nueva), sin deseleccionar ni reescribir el nombre a mano. Cancelar o elegir «Sin variante» conserva la selección base tal cual.
+
+### Detalle
+- `school_data_page.dart`: `_buildLanguageChips` ahora regresa una columna (chips + renglones por lengua base seleccionada sin variante, en ambas secciones: lenguas originarias e idiomas). El registro de la variante personalizada se comparte con el flujo de escritura libre vía `_registerCustomLanguage(..., replacesCatalogId)`, que retira la fila base antes de registrar la personalizada para no duplicar el nombre en el perfil ni en el envío.
+- **Otra variante no registrada aunque la lengua sí tenga variantes dadas de alta**: el selector de variantes ahora incluye al final «Escribir mi variante…» (para quien habla una variante distinta de las listadas), y el renglón «Agregar mi variante» también aparece cuando la única variante registrada no es la suya (antes solo salía con la fila base sin variante).
+- Sin cambios de contrato, esquema ni payload respecto a la revisión 4 (mismo objeto `{name, variant}` y misma sugerencia con variante).
+
+### Verificación
+- `flutter analyze` sin issues y suite completa en verde (30/30, sin cambios de lógica de datos en esta revisión). La confirmación visual del botón en pantalla queda para la corrida en dispositivo.
+
+---
+
+## 1.4.0-4 (anterior)
 
 Versión **1**, sub modificación semigrande **4**, subcambios menores **0**, revisión **4**.
 Variante regional de lenguas/idiomas de punta a punta, siguiendo el contrato que el panel ya acepta: en el catálogo cada variante es su propia fila (la base lleva `variant` null), el aspirante elige la suya o la escribe si su lengua no está, el perfil la guarda y la evaluación la envía como objeto `{name, variant}`.
