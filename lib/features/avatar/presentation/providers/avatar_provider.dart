@@ -28,26 +28,6 @@ class AvatarNotifier extends Notifier<AvatarConfig> {
     state = state.copyWith(baseAvatarId: 'custom_photo', avatarPath: filePath);
   }
 
-  void updateHair(String hairStyle) {
-    state = state.copyWith(hairStyle: hairStyle); //[cite: 1, 5]
-  }
-
-  void updateHairColor(String hairColor) {
-    state = state.copyWith(hairColor: hairColor); //[cite: 1, 5]
-  }
-
-  void updateOutfit(String outfit) {
-    state = state.copyWith(outfit: outfit); //[cite: 1, 5]
-  }
-
-  void updateAccessory(String accessory) {
-    state = state.copyWith(accessory: accessory); //[cite: 1, 5]
-  }
-
-  void updateSkinTone(String skinTone) {
-    state = state.copyWith(skinTone: skinTone); //[cite: 1, 5]
-  }
-
   void resetCustomization() {
     state = AvatarConfig.initial(); //[cite: 1, 5]
   }

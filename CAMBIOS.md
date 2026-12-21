@@ -4,7 +4,21 @@
 > no se crean archivos nuevos por subversión. El `README.md` principal solo
 > resume los cambios principales de la versión actual.
 
-## 1.4.0-5 (actual)
+## 1.4.0-6 (actual)
+
+Versión **1**, sub modificación semigrande **4**, subcambios menores **0**, revisión **6**.
+Diálogo de variante con dos acciones en horizontal (`Cancelar` / `Guardar`) y avatar sin datos muertos: el JSON del perfil guarda solo lo que la app muestra.
+
+### Cambios
+- `school_data_page.dart` (`_askCustomVariant`): se retira la acción «Sin variante»; sobraban tres acciones y el `OverflowBar` del `AlertDialog` las apilaba en vertical. «Guardar» con el campo vacío produce exactamente lo mismo que «Sin variante» (variante null), y el texto de ayuda ya indica dejar vacío si no aplica. Con dos acciones caben en horizontal incluso con letra moderadamente grande; a escalas extremas se apilan solas sin romperse.
+- **Avatar sin datos muertos**: `AvatarConfig` guarda solo `baseAvatarId` y `avatarPath` (lo único que la app muestra); ya no escribe `hairStyle`, `hairColor`, `outfit`, `accessory` ni `skinTone` en `user_profile.avatar_config_json`. El lector ignora llaves viejas (perfiles existentes siguen cargando y se normalizan al siguiente guardado), se retiran los métodos de personalización sin uso del provider y se elimina la página huérfana `simple_avatar_editor_page.dart` (sin ruta ni caller).
+
+### Verificación
+- `flutter analyze` sin issues y suite completa en verde (34/34), con prueba nueva de compatibilidad del JSON viejo del avatar y de la serialización reducida.
+
+---
+
+## 1.4.0-5 (anterior)
 
 Versión **1**, sub modificación semigrande **4**, subcambios menores **0**, revisión **5**.
 Acceso directo para poner la variante cuando la lengua sí está en el catálogo pero su variante no: seleccionada la fila base (sin variante), debajo de los chips aparece «Nombre: sin variante» con el botón **«Agregar mi variante»**; al escribirla, la selección base se reemplaza por la personalizada (chip «Nombre · Variante», guardada en el perfil y sugerida con `variant` igual que una lengua nueva), sin deseleccionar ni reescribir el nombre a mano. Cancelar o elegir «Sin variante» conserva la selección base tal cual.

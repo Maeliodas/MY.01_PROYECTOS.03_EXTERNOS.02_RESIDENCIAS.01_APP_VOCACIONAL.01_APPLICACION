@@ -503,14 +503,14 @@ class _SchoolDataPageState extends ConsumerState<SchoolDataPage> {
             ),
           ],
         ),
+        // Dos acciones en horizontal (Cancelar / Guardar): con tres, el
+        // OverflowBar las apilaba en vertical. «Guardar» con el campo vacío
+        // equivale al antiguo «Sin variante» (el texto de ayuda ya indica
+        // que se deje vacío si no aplica).
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),
             child: const Text('Cancelar'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, ''),
-            child: const Text('Sin variante'),
           ),
           FilledButton(
             onPressed: () =>
