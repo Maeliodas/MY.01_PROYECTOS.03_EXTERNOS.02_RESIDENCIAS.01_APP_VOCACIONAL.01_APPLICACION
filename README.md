@@ -5,7 +5,7 @@
 
   **Descubre tu camino** — Orientación vocacional con modelo RIASEC / Holland, operación offline-first y panel institucional en tiempo real.
 
-  [![release](https://img.shields.io/badge/release-1.4.0--3-1B396A?style=for-the-badge)](.)
+  [![release](https://img.shields.io/badge/release-1.4.0--4-1B396A?style=for-the-badge)](.)
   [![flutter](https://img.shields.io/badge/Flutter-3.x-02569B?style=for-the-badge&logo=flutter&logoColor=white)](.)
   [![dart](https://img.shields.io/badge/Dart-%5E3.2-0175C2?style=for-the-badge&logo=dart&logoColor=white)](.)
   [![node](https://img.shields.io/badge/Node.js-Express_4-339933?style=for-the-badge&logo=node.js&logoColor=white)](admin_panel/)
@@ -33,7 +33,7 @@
 | 🎯 Ranking de carreras | Afinidad por perfil vectorial + congruencia hexagonal Holland, top 3 con enlaces TecNM |
 | 💬 Pregunta abierta | Obligatoria (mín. 10 caracteres), ligada al departamento del top 1; no modifica puntaje y no se puede saltar por URL |
 | 🏫 Catálogos vivos | Versionados con atajo por versión y UPSERT rápido: chequeo ligero en arranque (descarga solo si hay versión nueva), en vivo al reanudar/cada 5 min, manual en Ajustes |
-| 🗣️ Lenguas e idiomas | Clasificación por tipo relacional + sugerencias ciudadanas con aprobación administrativa |
+| 🗣️ Lenguas e idiomas | Clasificación por tipo relacional, **variante regional elegible** (p. ej. Mixteco Alta) y sugerencias ciudadanas con aprobación administrativa |
 | 📴 Offline-first | SQLite local precargado, verificación contra el backend (`/health`), colas de envío con tope de reintentos y estado visible en el historial (pendiente/no enviado con reintento manual) |
 | 🖥️ Panel web | CRUD de catálogos, dashboard en vivo (Socket.IO), filtros, revisión de sugerencias, reportes PDF y endpoint ligero de versión |
 | 🔒 Datos | UTF-8/utf8mb4 integral, bajas lógicas (`active=0`) que no rompen históricos, IDs de resultado UUID |
@@ -166,8 +166,8 @@ Panel en `http://localhost:8080` · Salud en `GET /health`. Detalle completo en 
 
 ## 🔢 Versionado
 
-Esquema `1.4.0-3` → versión **1**, sub modificación semigrande **4**, subcambios menores **0**, revisión **3**.
-Revisión 3: correcciones de una corrida real en dispositivo (Moto G84, debug): efecto de toque visible en tarjetas con opciones, guardado del catálogo por lotes (la pantalla ya no espera ~10 s tras descargar novedades) y gesto atrás predictivo de Android activado (detalle en `CAMBIOS.md`).
+Esquema `1.4.0-4` → versión **1**, sub modificación semigrande **4**, subcambios menores **0**, revisión **4**.
+Revisión 4: variante regional de lenguas/idiomas de punta a punta — el catálogo la guarda, el aspirante la elige (o la escribe si su lengua no está) y la evaluación la envía como `{name, variant}` (detalle en `CAMBIOS.md`).
 
 Detalle de esta versión en [`CAMBIOS.md`](CAMBIOS.md) (sección superior = revisión actual).
 
@@ -189,5 +189,5 @@ Detalle de esta versión en [`CAMBIOS.md`](CAMBIOS.md) (sección superior = revi
   &nbsp;&nbsp;
   <img src="assets/institution/ITTUX.png" height="50"/>
   <br/>
-  <sub>Instituto Tecnológico de Tuxtepec · App Vocacional ITTUX 1.4.0-3 · Uso institucional</sub>
+  <sub>Instituto Tecnológico de Tuxtepec · App Vocacional ITTUX 1.4.0-4 · Uso institucional</sub>
 </div>

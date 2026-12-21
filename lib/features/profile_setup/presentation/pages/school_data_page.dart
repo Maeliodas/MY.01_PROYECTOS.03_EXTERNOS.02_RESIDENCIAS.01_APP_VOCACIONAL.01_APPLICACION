@@ -27,7 +27,9 @@ class _SchoolDataPageState extends ConsumerState<SchoolDataPage> {
   bool speaksLanguages = false;
   final selectedLanguageIds = <String>{};
   final selectedLanguageNames = <String>{};
+  final selectedLanguageVariants = <String, String?>{};
   final customLanguageNames = <String, String>{};
+  final customLanguageVariants = <String, String>{};
   final _customLanguageController = TextEditingController();
   final _customIdiomController = TextEditingController();
   final _customSchoolController = TextEditingController();
@@ -44,7 +46,8 @@ class _SchoolDataPageState extends ConsumerState<SchoolDataPage> {
 
   @override
   Widget build(BuildContext context) {
-    final extra = GoRouterState.of(context).extra as Map<String, dynamic>? ?? {};
+    final extra =
+        GoRouterState.of(context).extra as Map<String, dynamic>? ?? {};
     final statesAsync = ref.watch(statesProvider);
     final municipalitiesAsync = stateId == null
         ? const AsyncData<List<Municipality>>([])
@@ -88,7 +91,8 @@ class _SchoolDataPageState extends ConsumerState<SchoolDataPage> {
                 }),
               ),
               loading: () => const _LoadingField(label: 'Cargando estados…'),
-              error: (_, __) => const _ErrorField(label: 'No se pudieron cargar los estados'),
+              error: (_, __) =>
+                  const _ErrorField(label: 'No se pudieron cargar los estados'),
             ),
             const SizedBox(height: 14),
             municipalitiesAsync.when(
@@ -105,7 +109,8 @@ class _SchoolDataPageState extends ConsumerState<SchoolDataPage> {
                 }),
               ),
               loading: () => const _LoadingField(label: 'Cargando municipios…'),
-              error: (_, __) => const _ErrorField(label: 'No se pudieron cargar los municipios'),
+              error: (_, __) => const _ErrorField(
+                  label: 'No se pudieron cargar los municipios'),
             ),
             const SizedBox(height: 14),
             schoolsAsync.when(
@@ -119,7 +124,8 @@ class _SchoolDataPageState extends ConsumerState<SchoolDataPage> {
                 onChanged: (value) => setState(() => schoolId = value),
               ),
               loading: () => const _LoadingField(label: 'Cargando escuelas…'),
-              error: (_, __) => const _ErrorField(label: 'No se pudieron cargar las escuelas'),
+              error: (_, __) => const _ErrorField(
+                  label: 'No se pudieron cargar las escuelas'),
             ),
             const SizedBox(height: 10),
             Material(
@@ -141,7 +147,9 @@ class _SchoolDataPageState extends ConsumerState<SchoolDataPage> {
                     vertical: 4,
                   ),
                   tileColor: _schoolNotListed
-                      ? Theme.of(context).colorScheme.primaryContainer
+                      ? Theme.of(context)
+                          .colorScheme
+                          .primaryContainer
                           .withValues(alpha: 0.15)
                       : Colors.transparent,
                   selectedTileColor: Theme.of(context)
@@ -176,7 +184,9 @@ class _SchoolDataPageState extends ConsumerState<SchoolDataPage> {
                     'Puedes proponerla para que un administrador la revise.',
                     style: TextStyle(
                       color: _schoolNotListed
-                          ? Theme.of(context).colorScheme.primary
+                          ? Theme.of(context)
+                              .colorScheme
+                              .primary
                               .withValues(alpha: 0.8)
                           : Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
@@ -200,7 +210,8 @@ class _SchoolDataPageState extends ConsumerState<SchoolDataPage> {
                 decoration: const InputDecoration(
                   labelText: 'Nombre de la escuela',
                   prefixIcon: Icon(Icons.add_business_outlined),
-                  helperText: 'La sugerencia quedará asociada al municipio seleccionado.',
+                  helperText:
+                      'La sugerencia quedará asociada al municipio seleccionado.',
                 ),
                 onChanged: (_) => setState(() {}),
               ),
@@ -219,21 +230,25 @@ class _SchoolDataPageState extends ConsumerState<SchoolDataPage> {
                   if (!value) {
                     selectedLanguageIds.clear();
                     selectedLanguageNames.clear();
+                    selectedLanguageVariants.clear();
                     customLanguageNames.clear();
+                    customLanguageVariants.clear();
                   }
                 }),
               ),
             ),
             if (speaksLanguages) ...[
               const SizedBox(height: 18),
-              const Text('Lenguas originarias', style: TextStyle(fontWeight: FontWeight.w700)),
+              const Text('Lenguas originarias',
+                  style: TextStyle(fontWeight: FontWeight.w700)),
               const SizedBox(height: 8),
               languagesAsync.when(
                 data: (items) => _buildLanguageChips(
                   items.where((item) => item.type == 'lengua').toList(),
                 ),
                 loading: () => const LinearProgressIndicator(),
-                error: (_, __) => const Text('No fue posible cargar el catálogo de lenguas.'),
+                error: (_, __) =>
+                    const Text('No fue posible cargar el catálogo de lenguas.'),
               ),
               const SizedBox(height: 12),
               _CustomCatalogInput(
@@ -241,21 +256,25 @@ class _SchoolDataPageState extends ConsumerState<SchoolDataPage> {
                 label: '¿No aparece tu lengua? Escríbela aquí',
                 icon: Icons.record_voice_over_outlined,
                 enabled: !_sendingSuggestion,
-                onAdd: () => _addCustom(kind: 'lengua', controller: _customLanguageController),
+                onAdd: () => _addCustom(
+                    kind: 'lengua', controller: _customLanguageController),
               ),
-              if (customLanguageNames.entries.any((e) => e.key.startsWith('lengua_'))) ...[
+              if (customLanguageNames.entries
+                  .any((e) => e.key.startsWith('lengua_'))) ...[
                 const SizedBox(height: 8),
                 _customChips('lengua'),
               ],
               const SizedBox(height: 22),
-              const Text('Idiomas', style: TextStyle(fontWeight: FontWeight.w700)),
+              const Text('Idiomas',
+                  style: TextStyle(fontWeight: FontWeight.w700)),
               const SizedBox(height: 8),
               languagesAsync.when(
                 data: (items) => _buildLanguageChips(
                   items.where((item) => item.type == 'idioma').toList(),
                 ),
                 loading: () => const LinearProgressIndicator(),
-                error: (_, __) => const Text('No fue posible cargar el catálogo de idiomas.'),
+                error: (_, __) =>
+                    const Text('No fue posible cargar el catálogo de idiomas.'),
               ),
               const SizedBox(height: 12),
               _CustomCatalogInput(
@@ -263,9 +282,11 @@ class _SchoolDataPageState extends ConsumerState<SchoolDataPage> {
                 label: '¿No aparece tu idioma? Escríbelo aquí',
                 icon: Icons.translate_rounded,
                 enabled: !_sendingSuggestion,
-                onAdd: () => _addCustom(kind: 'idioma', controller: _customIdiomController),
+                onAdd: () => _addCustom(
+                    kind: 'idioma', controller: _customIdiomController),
               ),
-              if (customLanguageNames.entries.any((e) => e.key.startsWith('idioma_'))) ...[
+              if (customLanguageNames.entries
+                  .any((e) => e.key.startsWith('idioma_'))) ...[
                 const SizedBox(height: 8),
                 _customChips('idioma'),
               ],
@@ -283,7 +304,11 @@ class _SchoolDataPageState extends ConsumerState<SchoolDataPage> {
             PrimaryButton(
               text: 'Guardar y comenzar test',
               icon: Icons.arrow_forward_rounded,
-              onPressed: stateId == null || municipalityId == null || (!_schoolNotListed && schoolId == null) || (_schoolNotListed && _customSchoolController.text.trim().length < 2)
+              onPressed: stateId == null ||
+                      municipalityId == null ||
+                      (!_schoolNotListed && schoolId == null) ||
+                      (_schoolNotListed &&
+                          _customSchoolController.text.trim().length < 2)
                   ? null
                   : () => _saveProfile(extra),
             ),
@@ -294,45 +319,181 @@ class _SchoolDataPageState extends ConsumerState<SchoolDataPage> {
   }
 
   Widget _buildLanguageChips(List<Language> languages) {
+    // Una fila por variante en el catálogo: se agrupa por nombre y, si la
+    // lengua tiene variantes, el usuario elige cuál (o «Sin variante»
+    // cuando existe la fila base).
+    final groups = <String, List<Language>>{};
+    for (final language in languages) {
+      groups.putIfAbsent(language.name.toLowerCase(), () => []).add(language);
+    }
+    for (final group in groups.values) {
+      group.sort((a, b) {
+        if (a.variant == null && b.variant != null) return -1;
+        if (a.variant != null && b.variant == null) return 1;
+        return (a.variant ?? '').compareTo(b.variant ?? '');
+      });
+    }
     return Wrap(
       spacing: 8,
       runSpacing: 8,
-      children: languages.map((language) {
-        final selected = selectedLanguageIds.contains(language.id);
+      children: groups.values.map((group) {
+        final first = group.first;
+        Language? selectedRow;
+        for (final candidate in group) {
+          if (selectedLanguageIds.contains(candidate.id)) {
+            selectedRow = candidate;
+            break;
+          }
+        }
+        final selectedVariant = selectedRow?.variant;
+        final label = selectedVariant == null
+            ? first.name
+            : '${first.name} · $selectedVariant';
         return FilterChip(
-          label: Text(language.name),
-          selected: selected,
+          label: Text(label),
+          selected: selectedRow != null,
           selectedColor: Theme.of(context).brightness == Brightness.dark
               ? AppColors.primaryOnDarkContainer
               : AppColors.secondaryLight,
-          onSelected: (value) => setState(() {
-            if (value) {
-              selectedLanguageIds.add(language.id);
-              selectedLanguageNames.add(language.name);
-            } else {
-              selectedLanguageIds.remove(language.id);
-              selectedLanguageNames.remove(language.name);
+          onSelected: (value) async {
+            if (!value) {
+              setState(() {
+                for (final row in group) {
+                  selectedLanguageIds.remove(row.id);
+                  selectedLanguageVariants.remove(row.id);
+                }
+                selectedLanguageNames.remove(first.name);
+              });
+              return;
             }
-          }),
+            final picked = group.length == 1
+                ? group.single
+                : await _pickLanguageVariant(group);
+            if (picked != null && mounted) {
+              _selectCatalogLanguage(group, picked);
+            }
+          },
         );
       }).toList(),
     );
   }
 
+  void _selectCatalogLanguage(List<Language> group, Language picked) {
+    setState(() {
+      for (final row in group) {
+        selectedLanguageIds.remove(row.id);
+        selectedLanguageVariants.remove(row.id);
+      }
+      selectedLanguageIds.add(picked.id);
+      selectedLanguageNames.add(picked.name);
+      selectedLanguageVariants[picked.id] = picked.variant;
+    });
+  }
+
+  Future<Language?> _pickLanguageVariant(List<Language> group) {
+    return showDialog<Language>(
+      context: context,
+      builder: (dialogContext) => SimpleDialog(
+        title: Text(group.first.name),
+        children: group
+            .map(
+              (row) => ListTile(
+                title: Text(row.variant ?? 'Sin variante'),
+                trailing: selectedLanguageIds.contains(row.id)
+                    ? const Icon(Icons.check_rounded)
+                    : null,
+                onTap: () => Navigator.pop(dialogContext, row),
+              ),
+            )
+            .toList(),
+      ),
+    );
+  }
+
+  /// Pregunta la variante de una lengua/idioma escrito por el usuario.
+  /// Devuelve null si cancela; '' si procede sin variante; el texto si
+  /// escribió una variante.
+  Future<String?> _askCustomVariant({
+    required String name,
+    required String kind,
+  }) async {
+    final variantController = TextEditingController();
+    final result = await showDialog<String?>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(name),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              kind == 'lengua'
+                  ? '¿Tu lengua tiene una variante? Por ejemplo: Alta, Baja, de la Costa… Déjalo vacío si no aplica.'
+                  : '¿Tu idioma tiene una variante? Por ejemplo: Americano, Británico… Déjalo vacío si no aplica.',
+              style: TextStyle(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+                height: 1.4,
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: variantController,
+              autofocus: true,
+              textCapitalization: TextCapitalization.words,
+              decoration: const InputDecoration(
+                labelText: 'Variante (opcional)',
+              ),
+              onSubmitted: (_) =>
+                  Navigator.pop(dialogContext, variantController.text),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Cancelar'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, ''),
+            child: const Text('Sin variante'),
+          ),
+          FilledButton(
+            onPressed: () =>
+                Navigator.pop(dialogContext, variantController.text),
+            child: const Text('Guardar'),
+          ),
+        ],
+      ),
+    );
+    if (result == null) return null;
+    final trimmed = result.trim().replaceAll(RegExp(r'\s+'), ' ');
+    return trimmed;
+  }
+
   Widget _customChips(String kind) {
-    final entries = customLanguageNames.entries.where((e) => e.key.startsWith('${kind}_')).toList();
+    final entries = customLanguageNames.entries
+        .where((e) => e.key.startsWith('${kind}_'))
+        .toList();
     return Wrap(
       spacing: 8,
       runSpacing: 8,
-      children: entries.map((entry) => InputChip(
-        label: Text(entry.value),
-        selected: true,
-        onDeleted: () => setState(() {
-          customLanguageNames.remove(entry.key);
-          selectedLanguageIds.remove(entry.key);
-          selectedLanguageNames.remove(entry.value);
-        }),
-      )).toList(),
+      children: entries.map((entry) {
+        final variant = customLanguageVariants[entry.key];
+        final label = (variant == null || variant.isEmpty)
+            ? entry.value
+            : '${entry.value} · $variant';
+        return InputChip(
+          label: Text(label),
+          selected: true,
+          onDeleted: () => setState(() {
+            customLanguageNames.remove(entry.key);
+            customLanguageVariants.remove(entry.key);
+            selectedLanguageIds.remove(entry.key);
+            selectedLanguageVariants.remove(entry.key);
+            selectedLanguageNames.remove(entry.value);
+          }),
+        );
+      }).toList(),
     );
   }
 
@@ -349,16 +510,26 @@ class _SchoolDataPageState extends ConsumerState<SchoolDataPage> {
       return;
     }
 
+    // Si no está en el catálogo, el usuario puede decir su variante
+    // (o decir que no tiene) antes de guardarla en su perfil y sugerirla.
+    final variantResult = await _askCustomVariant(name: name, kind: kind);
+    if (variantResult == null || !mounted) return;
+    final variant = variantResult.isEmpty ? null : variantResult;
+
     final id = '${kind}_custom_${DateTime.now().microsecondsSinceEpoch}';
     setState(() {
       selectedLanguageIds.add(id);
       selectedLanguageNames.add(name);
+      selectedLanguageVariants[id] = variant;
+      if (variant != null) customLanguageVariants[id] = variant;
       customLanguageNames[id] = name;
       _sendingSuggestion = true;
     });
     controller.clear();
 
-    final sent = await ref.read(catalogSyncServiceProvider).suggest(kind: kind, name: name);
+    final sent = await ref
+        .read(catalogSyncServiceProvider)
+        .suggest(kind: kind, name: name, variant: variant);
     if (!mounted) return;
     setState(() => _sendingSuggestion = false);
     ScaffoldMessenger.of(context).showSnackBar(
@@ -374,30 +545,47 @@ class _SchoolDataPageState extends ConsumerState<SchoolDataPage> {
 
   Future<void> _saveProfile(Map<String, dynamic> extra) async {
     final states = await ref.read(statesProvider.future);
-    final municipalities = await ref.read(municipalitiesProvider(stateId!).future);
-    final schools = await ref.read(schoolsByMunicipalityProvider(municipalityId).future);
+    final municipalities =
+        await ref.read(municipalitiesProvider(stateId!).future);
+    final schools =
+        await ref.read(schoolsByMunicipalityProvider(municipalityId).future);
     final state = states.firstWhere((item) => item.id == stateId);
-    final municipality = municipalities.firstWhere((item) => item.id == municipalityId);
-    final selectedSchool = schoolId == null ? null : schools.firstWhere((item) => item.id == schoolId);
+    final municipality =
+        municipalities.firstWhere((item) => item.id == municipalityId);
+    final selectedSchool = schoolId == null
+        ? null
+        : schools.firstWhere((item) => item.id == schoolId);
 
     int? pendingSchoolSuggestionId;
     String? pendingSchoolName;
     if (_schoolNotListed) {
       pendingSchoolName = _sentenceCase(_customSchoolController.text);
-      pendingSchoolSuggestionId = await ref.read(catalogSyncServiceProvider).suggestSchool(
-        name: pendingSchoolName,
-        municipalityId: municipalityId!,
-      );
+      pendingSchoolSuggestionId =
+          await ref.read(catalogSyncServiceProvider).suggestSchool(
+                name: pendingSchoolName,
+                municipalityId: municipalityId!,
+              );
       if (pendingSchoolSuggestionId == null) return;
     }
 
     final ids = selectedLanguageIds.toList();
     final catalog = await ref.read(allLanguagesProvider.future);
     final catalogById = {for (final item in catalog) item.id: item.name};
-    final names = ids
-        .map((id) => catalogById[id] ?? customLanguageNames[id] ?? '')
-        .where((name) => name.isNotEmpty)
-        .toList();
+    final catalogVariantById = {
+      for (final item in catalog) item.id: item.variant
+    };
+    final keptIds = <String>[];
+    final names = <String>[];
+    final variants = <String?>[];
+    for (final id in ids) {
+      final name = catalogById[id] ?? customLanguageNames[id] ?? '';
+      if (name.isEmpty) continue;
+      keptIds.add(id);
+      names.add(name);
+      variants.add(selectedLanguageVariants[id] ??
+          catalogVariantById[id] ??
+          customLanguageVariants[id]);
+    }
 
     final profile = UserProfile(
       id: '1',
@@ -413,8 +601,9 @@ class _SchoolDataPageState extends ConsumerState<SchoolDataPage> {
       school: pendingSchoolName ?? selectedSchool?.name ?? 'No especificada',
       pendingSchoolName: pendingSchoolName,
       speaksLanguages: speaksLanguages,
-      languageIds: ids,
+      languageIds: keptIds,
       languagesList: names,
+      languageVariants: variants,
       avatarConfig: ref.read(avatarProvider),
       createdAt: DateTime.now(),
     );
@@ -453,7 +642,8 @@ class _CustomCatalogInput extends StatelessWidget {
               controller: controller,
               enabled: enabled,
               textCapitalization: TextCapitalization.words,
-              decoration: InputDecoration(labelText: label, prefixIcon: Icon(icon)),
+              decoration:
+                  InputDecoration(labelText: label, prefixIcon: Icon(icon)),
               onSubmitted: (_) => onAdd(),
             ),
           ),

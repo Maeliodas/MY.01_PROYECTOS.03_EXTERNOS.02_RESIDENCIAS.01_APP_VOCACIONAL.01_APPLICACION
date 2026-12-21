@@ -44,12 +44,28 @@ class Language {
   final String id;
   final String name;
   final String type;
-  const Language({required this.id, required this.name, required this.type});
-  factory Language.fromMap(Map<String, Object?> map) => Language(
-        id: map['id']?.toString() ?? '',
-        name: map['name']?.toString() ?? '',
-        type: map['type']?.toString() ?? '',
-      );
+
+  /// Variante regional de la lengua/idioma (p. ej. «Alta», «de la Costa»),
+  /// null cuando es la fila base o no tiene variante registrada. Cada
+  /// variante es su propia fila de catálogo (id propio).
+  final String? variant;
+
+  const Language({
+    required this.id,
+    required this.name,
+    required this.type,
+    this.variant,
+  });
+
+  factory Language.fromMap(Map<String, Object?> map) {
+    final rawVariant = map['variant']?.toString().trim();
+    return Language(
+      id: map['id']?.toString() ?? '',
+      name: map['name']?.toString() ?? '',
+      type: map['type']?.toString() ?? '',
+      variant: (rawVariant == null || rawVariant.isEmpty) ? null : rawVariant,
+    );
+  }
 }
 
 class CareerCatalog {

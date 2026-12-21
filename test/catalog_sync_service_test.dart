@@ -24,13 +24,23 @@ class _FakeApi extends DashboardApi {
     return {'version': '7'};
   }
 
+  String? lastKind;
+  String? lastName;
+  String? lastVariant;
+  bool sendResult = true;
+
   @override
   Future<bool> sendCatalogSuggestion({
     required String kind,
     required String name,
     String? municipalityId,
-  }) async =>
-      true;
+    String? variant,
+  }) async {
+    lastKind = kind;
+    lastName = name;
+    lastVariant = variant;
+    return sendResult;
+  }
 }
 
 class _FakeRepo extends CatalogRepository {
@@ -74,6 +84,33 @@ _TestSyncService _service({
     );
 
 void main() {
+  group('CatalogSyncService.suggest con variante', () {
+    test('envia la variante capturada al panel', () async {
+      final api = _FakeApi();
+      final service = _service(api: api, repo: _FakeRepo());
+
+      final sent = await service.suggest(
+        kind: 'lengua',
+        name: 'Mixteco',
+        variant: 'Alta',
+      );
+
+      expect(sent, isTrue);
+      expect(api.lastKind, 'lengua');
+      expect(api.lastName, 'Mixteco');
+      expect(api.lastVariant, 'Alta');
+    });
+
+    test('variante vacia se envia como null (sin variante)', () async {
+      final api = _FakeApi();
+      final service = _service(api: api, repo: _FakeRepo());
+
+      await service.suggest(kind: 'idioma', name: 'Inglés', variant: '  ');
+
+      expect(api.lastVariant, isNull);
+    });
+  });
+
   group('CatalogSyncService vuelo unico', () {
     test('syncs concurrentes comparten una sola descarga', () async {
       final api = _FakeApi()

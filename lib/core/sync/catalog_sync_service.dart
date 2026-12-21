@@ -84,14 +84,22 @@ class CatalogSyncService {
 
   /// Envía una propuesta de lengua/idioma. Si el servidor no está disponible,
   /// queda en una cola relacional local (sin JSON) para enviarse después.
-  Future<bool> suggest({required String kind, required String name}) async {
+  Future<bool> suggest({
+    required String kind,
+    required String name,
+    String? variant,
+  }) async {
     final raw = name.trim().replaceAll(RegExp(r'\s+'), ' ');
     final lower = raw.toLowerCase();
     final clean =
         lower.isEmpty ? '' : lower[0].toUpperCase() + lower.substring(1);
     if (clean.isEmpty) return false;
+    final cleanVariant = variant?.trim().replaceAll(RegExp(r'\s+'), ' ');
+    final normalizedVariant =
+        (cleanVariant == null || cleanVariant.isEmpty) ? null : cleanVariant;
     if (await _hasBackend()) {
-      final sent = await _api.sendCatalogSuggestion(kind: kind, name: clean);
+      final sent = await _api.sendCatalogSuggestion(
+          kind: kind, name: clean, variant: normalizedVariant);
       if (sent) return true;
     }
     final db = await AppDatabase.instance.database;
@@ -100,6 +108,7 @@ class CatalogSyncService {
       {
         'kind': kind,
         'name': clean,
+        'variant': normalizedVariant,
         'created_at': DateTime.now().toIso8601String()
       },
       conflictAlgorithm: ConflictAlgorithm.ignore,
@@ -152,8 +161,12 @@ class CatalogSyncService {
         final name = row['name']?.toString() ?? '';
         if (kind.isEmpty || name.isEmpty) continue;
         final municipalityId = row['municipality_id']?.toString();
+        final rawVariant = row['variant']?.toString().trim() ?? '';
         final sent = await _api.sendCatalogSuggestion(
-            kind: kind, name: name, municipalityId: municipalityId);
+            kind: kind,
+            name: name,
+            municipalityId: municipalityId,
+            variant: rawVariant.isEmpty ? null : rawVariant);
         if (sent && kind != 'escuela') {
           await db.delete(Tables.catalogSuggestionQueue,
               where: 'id = ?', whereArgs: [id]);

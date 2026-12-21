@@ -4,7 +4,31 @@
 > no se crean archivos nuevos por subversión. El `README.md` principal solo
 > resume los cambios principales de la versión actual.
 
-## 1.4.0-3 (actual)
+## 1.4.0-4 (actual)
+
+Versión **1**, sub modificación semigrande **4**, subcambios menores **0**, revisión **4**.
+Variante regional de lenguas/idiomas de punta a punta, siguiendo el contrato que el panel ya acepta: en el catálogo cada variante es su propia fila (la base lleva `variant` null), el aspirante elige la suya o la escribe si su lengua no está, el perfil la guarda y la evaluación la envía como objeto `{name, variant}`.
+
+### Base de datos local
+- `assets/database/app_vocacional_catalog.db`: nueva columna `variant TEXT` en `languages`, `user_languages` y `catalog_suggestion_queue` (la semilla actual queda toda en null; el panel manda las filas con variante al sincronizar). `_assetDbVersion` sube de 4 a 5: al actualizar, el salvamento existente rescata perfil/resultados/colas y los restaura en la BD nueva (las filas viejas quedan con variante null y se completan desde el catálogo al leer el perfil).
+
+### Catálogo y perfil
+- `Language.variant` (en `catalog_models.dart`): se lee del snapshot y tolera filas de catálogos viejos sin la columna (queda null). La sincronización ya guardaba cualquier columna extra del snapshot, así que las variantes nuevas del panel aterrizan solas en la tabla local.
+- Registro (`school_data_page.dart`): los chips se agrupan por nombre; si una lengua tiene variantes, tocar su chip abre el selector con cada variante y la opción «Sin variante» (fila base), y la elegida se ve en el chip como «Nombre · Variante». Sin variantes en catálogo, el comportamiento es idéntico al anterior. La variante elegida viaja en `UserProfile.languageVariants` (paralela a ids/nombres) y `ProfileRepository` la persiste en `user_languages.variant` (con respaldo desde el catálogo por id para perfiles guardados antes de esta función).
+
+### Lengua/idioma no listado (escrito por el usuario)
+- Al escribir una lengua/idioma que no aparece, un diálogo pregunta su variante (opcional: «Alta», «de la Costa», «Americano»… o «Sin variante»). Queda visible en su chip («Nombre · Variante»), se guarda en el perfil y la sugerencia sale con `variant` al panel (directo si hay red, o en la cola local con su columna nueva; al vaciar la cola se reenvía con la variante). El panel deduplica por tipo+nombre+variante y al aprobarla la crea en el catálogo.
+
+### Envío de evaluaciones
+- `SyncService`: `student.languages` y `student.idioms` ahora son siempre objetos `{name, variant}` (antes solo el nombre), con `variant` null cuando no aplica. Precedencia al armar el payload: variante guardada en el renglón relacional del perfil → variante del catálogo por id → variante del perfil en memoria. `language_ids` no cambia.
+
+### Pruebas y verificación
+- Suite de 24 a **30 pruebas**: payload con objetos `{name, variant}`, sugerencia que reenvía la variante capturada (y variante vacía como null), y `Language.fromMap` con/sin columna. `flutter analyze` sin issues; asset verificado (integridad ok, 29 lenguas, ninguna con variante registrada todavía).
+- Para probar la selección de variantes contra datos reales hay que dar de alta variantes en el panel (otra sesión) o sugerir una con variante desde la app y aprobarla; sin variantes dadas de alta, la experiencia es la misma de la revisión anterior. Género no cambia: ya viaja `Masculino`/`Femenino`/`Otro` en `student.gender`.
+
+---
+
+## 1.4.0-3 (anterior)
 
 Versión **1**, sub modificación semigrande **4**, subcambios menores **0**, revisión **3**.
 Correcciones detectadas en una corrida debug real en dispositivo (Moto G84 5G): la consola marcaba dos problemas repetidos y un aviso del sistema. Ninguno tumbaba la app, pero dejaban la experiencia trabada o sin respuesta visual.

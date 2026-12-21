@@ -45,7 +45,8 @@ class DashboardApi {
           )
           .timeout(const Duration(seconds: 12));
       if (response.statusCode < 200 || response.statusCode >= 300) {
-        debugPrint('DashboardApi.fetchCatalogSnapshot: HTTP ${response.statusCode}');
+        debugPrint(
+            'DashboardApi.fetchCatalogSnapshot: HTTP ${response.statusCode}');
         return null;
       }
       final decoded = jsonDecode(response.body);
@@ -67,7 +68,8 @@ class DashboardApi {
           )
           .timeout(const Duration(seconds: 8));
       if (response.statusCode < 200 || response.statusCode >= 300) {
-        debugPrint('DashboardApi.fetchCatalogVersion: HTTP ${response.statusCode}');
+        debugPrint(
+            'DashboardApi.fetchCatalogVersion: HTTP ${response.statusCode}');
         return null;
       }
       final decoded = jsonDecode(response.body);
@@ -84,17 +86,25 @@ class DashboardApi {
     required String kind,
     required String name,
     String? municipalityId,
+    String? variant,
   }) async {
     try {
       final response = await _client
           .post(
             Uri.parse('${AppConstants.apiBaseUrl}/catalog-suggestions'),
             headers: _headers,
-            body: jsonEncode({'kind': kind, 'name': name, if (municipalityId != null) 'municipality_id': municipalityId}),
+            body: jsonEncode({
+              'kind': kind,
+              'name': name,
+              if (municipalityId != null) 'municipality_id': municipalityId,
+              if (variant != null && variant.trim().isNotEmpty)
+                'variant': variant.trim()
+            }),
           )
           .timeout(const Duration(seconds: 10));
       if (response.statusCode < 200 || response.statusCode >= 300) {
-        debugPrint('DashboardApi.sendCatalogSuggestion: HTTP ${response.statusCode}');
+        debugPrint(
+            'DashboardApi.sendCatalogSuggestion: HTTP ${response.statusCode}');
         return false;
       }
       return true;

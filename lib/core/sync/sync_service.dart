@@ -36,28 +36,35 @@ class SyncService {
     required RiasecResult riasec,
     required CareerMatch topCareer,
   }) async {
-    final lenguas = <String>[];
-    final idiomas = <String>[];
+    final lenguas = <Map<String, dynamic>>[];
+    final idiomas = <Map<String, dynamic>>[];
     // El tipo se lee de la tabla relacional (fuente de verdad). El orden por
     // id coincide con el orden de guardado del perfil.
     List<String> storedKinds = const [];
+    List<String?> storedVariants = const [];
     try {
       final db = await AppDatabase.instance.database;
       final rows = await db.query(
         Tables.profileLanguages,
-        columns: ['type'],
+        columns: ['type', 'variant'],
         where: 'profile_id = ?',
         whereArgs: [profile.id],
         orderBy: 'id ASC',
       );
       storedKinds = rows.map((r) => r['type']?.toString() ?? '').toList();
+      storedVariants = rows.map((r) {
+        final v = r['variant']?.toString().trim() ?? '';
+        return v.isEmpty ? null : v;
+      }).toList();
     } catch (_) {
       storedKinds = const [];
+      storedVariants = const [];
     }
     // Respaldo por catálogo: si falta la fila relacional del perfil, el tipo
     // se lee de la tabla de lenguas por id (los ids `lan_...` del panel no
     // distinguen lengua/idioma por prefijo).
     final catalogKindById = <String, String>{};
+    final catalogVariantById = <String, String>{};
     try {
       final db = await AppDatabase.instance.database;
       final ids = profile.languageIds
@@ -66,7 +73,7 @@ class SyncService {
       if (ids.isNotEmpty) {
         final rows = await db.query(
           Tables.languages,
-          columns: ['id', 'type'],
+          columns: ['id', 'type', 'variant'],
           where: 'id IN (${List.filled(ids.length, '?').join(',')})',
           whereArgs: ids.toList(),
         );
@@ -75,6 +82,10 @@ class SyncService {
           final type = row['type']?.toString() ?? '';
           if (id.isNotEmpty && (type == 'idioma' || type == 'lengua')) {
             catalogKindById[id] = type;
+          }
+          final variant = row['variant']?.toString().trim() ?? '';
+          if (id.isNotEmpty && variant.isNotEmpty) {
+            catalogVariantById[id] = variant;
           }
         }
       }
@@ -90,10 +101,24 @@ class SyncService {
       final kind = stored == 'idioma' || stored == 'lengua'
           ? stored
           : (catalogKindById[rawId] ?? _fallbackKind(rawId));
+      // Variante: la guardada en el perfil local manda; si falta (perfil
+      // de versión anterior), se completa desde el catálogo; último
+      // recurso, la que traiga el objeto de perfil en memoria.
+      final storedVariant =
+          index < storedVariants.length ? storedVariants[index] : null;
+      final profileVariant = index < profile.languageVariants.length
+          ? profile.languageVariants[index]?.trim()
+          : null;
+      final variant = storedVariant ??
+          catalogVariantById[rawId] ??
+          ((profileVariant == null || profileVariant.isEmpty)
+              ? null
+              : profileVariant);
+      final entry = <String, dynamic>{'name': name, 'variant': variant};
       if (kind == 'idioma') {
-        idiomas.add(name);
+        idiomas.add(entry);
       } else {
-        lenguas.add(name);
+        lenguas.add(entry);
       }
     }
 

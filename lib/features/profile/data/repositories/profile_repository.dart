@@ -14,8 +14,11 @@ class ProfileRepository {
     // lenguas como para idiomas).
     final catalogIds = <String>{};
     for (var index = 0; index < profile.languagesList.length; index++) {
-      final rawId = index < profile.languageIds.length ? profile.languageIds[index] : '';
-      if (!rawId.contains('_custom_') && rawId.isNotEmpty) catalogIds.add(rawId);
+      final rawId =
+          index < profile.languageIds.length ? profile.languageIds[index] : '';
+      if (!rawId.contains('_custom_') && rawId.isNotEmpty) {
+        catalogIds.add(rawId);
+      }
     }
     final kindById = <String, String>{};
     if (catalogIds.isNotEmpty) {
@@ -37,21 +40,53 @@ class ProfileRepository {
         // Tablas antiguas sin columna `type`: se usa el prefijo como respaldo.
       }
     }
+    // Variante registrada en el catálogo por id (respaldo cuando el perfil
+    // se guardó antes de capturar la variante elegida por el usuario).
+    final variantById = <String, String>{};
+    if (catalogIds.isNotEmpty) {
+      try {
+        final rows = await db.query(
+          Tables.languages,
+          columns: ['id', 'variant'],
+          where: 'id IN (${List.filled(catalogIds.length, '?').join(',')})',
+          whereArgs: catalogIds.toList(),
+        );
+        for (final row in rows) {
+          final id = row['id']?.toString() ?? '';
+          final variant = row['variant']?.toString().trim() ?? '';
+          if (id.isNotEmpty && variant.isNotEmpty) variantById[id] = variant;
+        }
+      } catch (_) {
+        // Esquema anterior sin columna `variant`: se omite el respaldo.
+      }
+    }
     await db.transaction((txn) async {
-      await txn.insert(Tables.profile, profile.toMap(), conflictAlgorithm: ConflictAlgorithm.replace);
-      await txn.delete(Tables.profileLanguages, where: 'profile_id = ?', whereArgs: [profile.id]);
+      await txn.insert(Tables.profile, profile.toMap(),
+          conflictAlgorithm: ConflictAlgorithm.replace);
+      await txn.delete(Tables.profileLanguages,
+          where: 'profile_id = ?', whereArgs: [profile.id]);
       for (var index = 0; index < profile.languagesList.length; index++) {
-        final rawId = index < profile.languageIds.length ? profile.languageIds[index] : '';
+        final rawId = index < profile.languageIds.length
+            ? profile.languageIds[index]
+            : '';
         final name = profile.languagesList[index];
         final isCustom = rawId.contains('_custom_') || rawId.isEmpty;
         final kind = isCustom
             ? (rawId.startsWith('idioma_') ? 'idioma' : 'lengua')
-            : (kindById[rawId] ?? (rawId.startsWith('idioma_') ? 'idioma' : 'lengua'));
+            : (kindById[rawId] ??
+                (rawId.startsWith('idioma_') ? 'idioma' : 'lengua'));
+        final enteredVariant = index < profile.languageVariants.length
+            ? profile.languageVariants[index]?.trim()
+            : null;
+        final variant = (enteredVariant != null && enteredVariant.isNotEmpty)
+            ? enteredVariant
+            : (isCustom ? null : variantById[rawId]);
         await txn.insert(Tables.profileLanguages, {
           'profile_id': profile.id,
           'language_id': isCustom ? null : rawId,
           'type': kind,
           'custom_name': isCustom ? name : null,
+          'variant': variant,
         });
       }
     });
@@ -111,7 +146,8 @@ class ProfileRepository {
 
       // 2b. Si no hay municipio/estado desde la escuela, intentar desde municipality_id del perfil
       if ((municipalityName == null || municipalityName.isEmpty) &&
-          municipalityId != null && municipalityId.isNotEmpty) {
+          municipalityId != null &&
+          municipalityId.isNotEmpty) {
         final mRows = await db.query(
           Tables.municipalities,
           columns: ['name', 'state_id'],
@@ -177,9 +213,12 @@ class ProfileRepository {
               limit: 1,
             );
             if (mRows.isNotEmpty) {
-              municipalityName = mRows.first['name']?.toString() ?? municipalityName;
+              municipalityName =
+                  mRows.first['name']?.toString() ?? municipalityName;
               final sugStateId = mRows.first['state_id']?.toString();
-              if (sugStateId != null && sugStateId.isNotEmpty && stateName == null) {
+              if (sugStateId != null &&
+                  sugStateId.isNotEmpty &&
+                  stateName == null) {
                 final sRows = await db.query(
                   Tables.states,
                   columns: ['name'],
@@ -211,8 +250,12 @@ class ProfileRepository {
         'state_id': stateId,
         'state': stateName ?? profileRow['state'] ?? 'No especificado',
         'municipality_id': municipalityId,
-        'municipality': municipalityName ?? profileRow['municipality'] ?? 'No especificado',
-        'school': schoolName ?? pendingSchoolName ?? profileRow['school'] ?? 'No especificada',
+        'municipality':
+            municipalityName ?? profileRow['municipality'] ?? 'No especificado',
+        'school': schoolName ??
+            pendingSchoolName ??
+            profileRow['school'] ??
+            'No especificada',
         'pending_school_name': pendingSchoolName,
       };
 
@@ -231,12 +274,60 @@ class ProfileRepository {
         if (catalogId != null && catalogId.isNotEmpty) {
           ids.add(catalogId);
         } else {
-          final kind = langRow['type']?.toString() == 'idioma' ? 'idioma' : 'lengua';
+          final kind =
+              langRow['type']?.toString() == 'idioma' ? 'idioma' : 'lengua';
           ids.add('${kind}_custom_saved_$i');
         }
       }
 
-      return UserProfile.fromMap(row, languageIds: ids);
+      // 6b. Variantes guardadas por renglón (misma ordenación por id).
+      final variants = <String?>[];
+      try {
+        final variantRows = await db.query(
+          Tables.profileLanguages,
+          columns: ['variant'],
+          where: 'profile_id = ?',
+          whereArgs: [id],
+          orderBy: 'id ASC',
+        );
+        for (final r in variantRows) {
+          final v = r['variant']?.toString().trim() ?? '';
+          variants.add(v.isEmpty ? null : v);
+        }
+      } catch (_) {
+        // Esquema anterior sin columna `variant`: se rellena desde catálogo.
+      }
+      while (variants.length < ids.length) {
+        variants.add(null);
+      }
+      // Perfiles guardados antes de esta función: completar la variante
+      // desde el catálogo cuando el renglón no traía ninguna.
+      try {
+        final catalogIds =
+            ids.where((e) => e.isNotEmpty && !e.contains('_custom_')).toSet();
+        if (catalogIds.isNotEmpty) {
+          final catRows = await db.query(
+            Tables.languages,
+            columns: ['id', 'variant'],
+            where: 'id IN (${List.filled(catalogIds.length, '?').join(',')})',
+            whereArgs: catalogIds.toList(),
+          );
+          final catalogVariantById = <String, String>{};
+          for (final r in catRows) {
+            final cid = r['id']?.toString() ?? '';
+            final cv = r['variant']?.toString().trim() ?? '';
+            if (cid.isNotEmpty && cv.isNotEmpty) catalogVariantById[cid] = cv;
+          }
+          for (var i = 0; i < ids.length; i++) {
+            variants[i] ??= catalogVariantById[ids[i]];
+          }
+        }
+      } catch (_) {
+        // Sin catálogo disponible: las variantes quedan como se guardaron.
+      }
+
+      return UserProfile.fromMap(row,
+          languageIds: ids, languageVariants: variants);
     } catch (e) {
       // Perfil no disponible; se retorna null para que el splash maneje el caso
       return null;

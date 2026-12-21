@@ -132,7 +132,12 @@ SyncService _service({
       hasBackend: () async => backend,
     );
 
-UserProfile _profile() => UserProfile(
+UserProfile _profile({
+  List<String> languageIds = const [],
+  List<String> languagesList = const [],
+  List<String?> languageVariants = const [],
+}) =>
+    UserProfile(
       id: 'p1',
       name: 'Ana',
       age: 17,
@@ -140,8 +145,10 @@ UserProfile _profile() => UserProfile(
       state: 'Oaxaca',
       municipality: 'Tuxtepec',
       school: 'Escuela',
-      speaksLanguages: false,
-      languagesList: const [],
+      speaksLanguages: languagesList.isNotEmpty,
+      languageIds: languageIds,
+      languagesList: languagesList,
+      languageVariants: languageVariants,
       avatarConfig: const AvatarConfig(
         baseAvatarId: 'avatar_01',
         avatarPath: 'assets/avatars/avatar_01.png',
@@ -149,10 +156,11 @@ UserProfile _profile() => UserProfile(
       createdAt: DateTime(2026, 1, 1),
     );
 
-Future<bool> _process(SyncService s) => s.processStudentResult(
+Future<bool> _process(SyncService s, {UserProfile? profile}) =>
+    s.processStudentResult(
       resultId: 'r1',
       sessionId: 's1',
-      profile: _profile(),
+      profile: profile ?? _profile(),
       riasec: RiasecResult(
         scoreR: 10,
         scoreI: 0,
@@ -195,6 +203,30 @@ void main() {
       expect(api.sendCalls, 1);
       expect(queue.items, isEmpty);
       expect(await results.isSynced('r1'), isTrue);
+    });
+
+    test('lenguas e idiomas viajan como objetos {name, variant}', () async {
+      final api = _FakeApi();
+      final queue = _FakeQueue();
+      final service = _service(
+          api: api, queue: queue, results: _FakeResults(), backend: false);
+      final profile = _profile(
+        languageIds: ['lan_1', 'idioma_1'],
+        languagesList: ['Mixteco', 'Inglés'],
+        languageVariants: ['Alta', null],
+      );
+
+      expect(await _process(service, profile: profile), isFalse);
+
+      final student = queue.items.single.payload['student'] as Map;
+      expect(student['languages'], [
+        {'name': 'Mixteco', 'variant': 'Alta'},
+      ]);
+      expect(student['idioms'], [
+        {'name': 'Inglés', 'variant': null},
+      ]);
+      // Los ids de catálogo no cambian (cada variante es su propia fila).
+      expect(student['language_ids'], ['lan_1', 'idioma_1']);
     });
 
     test('con backend pero envío fallido: el payload permanece en cola',
