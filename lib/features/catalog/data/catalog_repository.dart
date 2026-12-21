@@ -194,8 +194,11 @@ class CatalogRepository {
           Tables.municipalities, snapshot['municipalities'], const ['id']);
       await upsertList(Tables.schools, snapshot['schools'], const ['id']);
       await upsertList(Tables.languages, snapshot['languages'], const ['id']);
-      await upsertList(Tables.questions, snapshot['questions'], const ['id']);
+      // Carreras antes que preguntas: questions.related_career_id las
+      // referencia; una carrera nueva con su pregunta en el mismo snapshot
+      // violaría la FK si las preguntas se aplicaran primero.
       await upsertList(Tables.careers, snapshot['careers'], const ['id']);
+      await upsertList(Tables.questions, snapshot['questions'], const ['id']);
       await upsertList(Tables.departmentQuestions,
           snapshot['department_questions'], const ['department']);
       await upsertList(

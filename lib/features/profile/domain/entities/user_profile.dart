@@ -18,6 +18,11 @@ class UserProfile {
   final bool speaksLanguages;
   final List<String> languageIds;
   final List<String> languagesList;
+
+  /// Variante elegida por lengua/idioma, en el mismo orden que
+  /// [languagesList] (null = sin variante). Vive en la tabla relacional
+  /// `user_languages.variant`; aquí es solo la vista para la UI/sync.
+  final List<String?> languageVariants;
   final AvatarConfig avatarConfig;
   final DateTime createdAt;
 
@@ -37,6 +42,7 @@ class UserProfile {
     required this.speaksLanguages,
     this.languageIds = const [],
     required this.languagesList,
+    this.languageVariants = const [],
     required this.avatarConfig,
     required this.createdAt,
   });
@@ -56,6 +62,7 @@ class UserProfile {
     bool? speaksLanguages,
     List<String>? languageIds,
     List<String>? languagesList,
+    List<String?>? languageVariants,
     AvatarConfig? avatarConfig,
   }) {
     return UserProfile(
@@ -68,12 +75,14 @@ class UserProfile {
       municipalityId: municipalityId ?? this.municipalityId,
       municipality: municipality ?? this.municipality,
       schoolId: schoolId ?? this.schoolId,
-      pendingSchoolSuggestionId: pendingSchoolSuggestionId ?? this.pendingSchoolSuggestionId,
+      pendingSchoolSuggestionId:
+          pendingSchoolSuggestionId ?? this.pendingSchoolSuggestionId,
       school: school ?? this.school,
       pendingSchoolName: pendingSchoolName ?? this.pendingSchoolName,
       speaksLanguages: speaksLanguages ?? this.speaksLanguages,
       languageIds: languageIds ?? this.languageIds,
       languagesList: languagesList ?? this.languagesList,
+      languageVariants: languageVariants ?? this.languageVariants,
       avatarConfig: avatarConfig ?? this.avatarConfig,
       createdAt: createdAt,
     );
@@ -98,6 +107,7 @@ class UserProfile {
   factory UserProfile.fromMap(
     Map<String, dynamic> map, {
     List<String> languageIds = const [],
+    List<String?> languageVariants = const [],
   }) {
     final rawLanguages = map['languages_list']?.toString() ?? '';
     return UserProfile(
@@ -110,11 +120,15 @@ class UserProfile {
       municipalityId: map['municipality_id']?.toString(),
       municipality: map['municipality']?.toString() ?? 'No especificado',
       schoolId: map['school_id']?.toString(),
-      pendingSchoolSuggestionId: (map['pending_school_suggestion_id'] as num?)?.toInt(),
-      school: map['school']?.toString() ?? map['pending_school_name']?.toString() ?? 'Pendiente de aprobación',
+      pendingSchoolSuggestionId:
+          (map['pending_school_suggestion_id'] as num?)?.toInt(),
+      school: map['school']?.toString() ??
+          map['pending_school_name']?.toString() ??
+          'Pendiente de aprobación',
       pendingSchoolName: map['pending_school_name']?.toString(),
       speaksLanguages: map['speaks_languages'] == 1,
       languageIds: languageIds,
+      languageVariants: languageVariants,
       languagesList: rawLanguages.isEmpty ? const [] : rawLanguages.split(','),
       avatarConfig: AvatarConfig.fromJson(
         _normalizeAvatarJson(map['avatar_config_json']),

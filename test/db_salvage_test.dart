@@ -157,4 +157,57 @@ void main() {
     expect(byKey['active_session_id'], 's1');
     expect(byKey.containsKey('otra_llave'), isFalse);
   });
+
+  test('restaura con FK activas: perfil con escuela sugerida pendiente',
+      () async {
+    final dir = await Directory.systemTemp.createTemp('db_salvage_fk');
+    addTearDown(() async {
+      if (await dir.exists()) await dir.delete(recursive: true);
+    });
+
+    const ddl = [
+      'CREATE TABLE municipalities (id TEXT PRIMARY KEY, name TEXT)',
+      'CREATE TABLE schools (id TEXT PRIMARY KEY, name TEXT)',
+      'CREATE TABLE catalog_suggestion_queue (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT, name TEXT, municipality_id TEXT, created_at TEXT, variant TEXT, FOREIGN KEY(municipality_id) REFERENCES municipalities(id))',
+      'CREATE TABLE user_profile (id TEXT PRIMARY KEY, name TEXT, school_id TEXT, pending_school_suggestion_id INTEGER, FOREIGN KEY(school_id) REFERENCES schools(id), FOREIGN KEY(pending_school_suggestion_id) REFERENCES catalog_suggestion_queue(id))',
+    ];
+
+    final oldDb = await openDatabase(p.join(dir.path, 'old.db'));
+    addTearDown(oldDb.close);
+    for (final sql in ddl) {
+      await oldDb.execute(sql);
+    }
+    await oldDb.insert('municipalities', {'id': 'm1', 'name': 'Tuxtepec'});
+    await oldDb.insert('catalog_suggestion_queue', {
+      'kind': 'escuela',
+      'name': 'Escuela X',
+      'municipality_id': 'm1',
+      'created_at': '2026-01-01',
+      'variant': null,
+    });
+    await oldDb.insert('user_profile', {
+      'id': '1',
+      'name': 'Ana',
+      'school_id': null,
+      'pending_school_suggestion_id': 1,
+    });
+
+    final newDb = await openDatabase(p.join(dir.path, 'new.db'));
+    addTearDown(newDb.close);
+    for (final sql in ddl) {
+      await newDb.execute(sql);
+    }
+    // El asset nuevo ya trae su catálogo (municipios); las FK quedan ON,
+    // igual que en AppDatabase al restaurar.
+    await newDb.insert('municipalities', {'id': 'm1', 'name': 'Tuxtepec'});
+    await newDb.execute('PRAGMA foreign_keys = ON');
+
+    final salvaged = await DbSalvage.readAll(oldDb);
+    final counts = await DbSalvage.restore(newDb, salvaged);
+
+    expect(counts['catalog_suggestion_queue'], 1);
+    expect(counts['user_profile'], 1);
+    final profiles = await newDb.query('user_profile');
+    expect(profiles.single['pending_school_suggestion_id'], 1);
+  });
 }

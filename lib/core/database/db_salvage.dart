@@ -23,8 +23,12 @@ class DbSalvage {
   DbSalvage._();
 
   /// Tablas del usuario, en un orden seguro para llaves foráneas
-  /// (padres antes que hijos).
+  /// (padres antes que hijos). La cola de sugerencias va primero porque
+  /// `user_profile.pending_school_suggestion_id` la referencia: restaurar
+  /// el perfil antes que su escuela sugerida violaría la FK y tiraría
+  /// todo el salvamento.
   static const userTables = [
+    Tables.catalogSuggestionQueue,
     Tables.profile,
     Tables.profileLanguages,
     Tables.sessions,
@@ -32,7 +36,6 @@ class DbSalvage {
     Tables.careerOpenAnswers,
     Tables.results,
     Tables.syncQueue,
-    Tables.catalogSuggestionQueue,
   ];
 
   /// Llaves de content_metadata que describen el estado local (las demás
