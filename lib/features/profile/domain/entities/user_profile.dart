@@ -15,6 +15,11 @@ class UserProfile {
   final int? pendingSchoolSuggestionId;
   final String school;
   final String? pendingSchoolName;
+
+  /// Último estado conocido de la sugerencia de escuela en el panel
+  /// (`pending`, `rejected`, `approved`). Se persiste para no reenviar una
+  /// sugerencia rechazada aunque en ese momento no haya red.
+  final String? pendingSchoolStatus;
   final bool speaksLanguages;
   final List<String> languageIds;
   final List<String> languagesList;
@@ -39,6 +44,7 @@ class UserProfile {
     this.pendingSchoolSuggestionId,
     required this.school,
     this.pendingSchoolName,
+    this.pendingSchoolStatus,
     required this.speaksLanguages,
     this.languageIds = const [],
     required this.languagesList,
@@ -59,6 +65,7 @@ class UserProfile {
     int? pendingSchoolSuggestionId,
     String? school,
     String? pendingSchoolName,
+    String? pendingSchoolStatus,
     bool? speaksLanguages,
     List<String>? languageIds,
     List<String>? languagesList,
@@ -79,6 +86,7 @@ class UserProfile {
           pendingSchoolSuggestionId ?? this.pendingSchoolSuggestionId,
       school: school ?? this.school,
       pendingSchoolName: pendingSchoolName ?? this.pendingSchoolName,
+      pendingSchoolStatus: pendingSchoolStatus ?? this.pendingSchoolStatus,
       speaksLanguages: speaksLanguages ?? this.speaksLanguages,
       languageIds: languageIds ?? this.languageIds,
       languagesList: languagesList ?? this.languagesList,
@@ -101,6 +109,8 @@ class UserProfile {
       'state_id': stateId,
       'municipality_id': municipalityId,
       'pending_school_suggestion_id': pendingSchoolSuggestionId,
+      'pending_school_name': pendingSchoolName,
+      'pending_school_status': pendingSchoolStatus,
       'speaks_languages': speaksLanguages ? 1 : 0,
       'languages_list': languagesList.join(','),
       'avatar_config_json': avatarConfig.toJson(),
@@ -131,6 +141,7 @@ class UserProfile {
           map['pending_school_name']?.toString() ??
           'Pendiente de aprobación',
       pendingSchoolName: map['pending_school_name']?.toString(),
+      pendingSchoolStatus: map['pending_school_status']?.toString(),
       speaksLanguages: map['speaks_languages'] == 1,
       languageIds: languageIds,
       languageVariants: languageVariants,

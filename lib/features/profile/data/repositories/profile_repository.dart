@@ -92,6 +92,106 @@ class ProfileRepository {
     });
   }
 
+  /// Estado local de la escuela sugerida pendiente (para decidir el envío
+  /// sin depender de la copia en memoria del proveedor). Null si no hay
+  /// perfil.
+  Future<Map<String, Object?>?> getPendingSchoolState(String profileId) async {
+    final db = await _dbProvider.database;
+    final rows = await db.query(
+      Tables.profile,
+      columns: [
+        'school_id',
+        'pending_school_suggestion_id',
+        'pending_school_name',
+        'pending_school_status',
+        'municipality_id',
+        'state_id',
+      ],
+      where: 'id = ?',
+      whereArgs: [profileId],
+      limit: 1,
+    );
+    return rows.isEmpty ? null : Map<String, Object?>.from(rows.first);
+  }
+
+  /// Persiste lo aprendido sobre la sugerencia de escuela: último estado
+  /// del panel, escuela enlazada y si se limpia el pendiente.
+  Future<void> updatePendingSchool({
+    required String profileId,
+    required String? status,
+    String? schoolId,
+    bool clearPending = false,
+    String? pendingName,
+  }) async {
+    final db = await _dbProvider.database;
+    await db.update(
+      Tables.profile,
+      {
+        'pending_school_status': status,
+        if (schoolId != null) 'school_id': schoolId,
+        if (clearPending) 'pending_school_suggestion_id': null,
+        if (clearPending) 'pending_school_name': null,
+        if (!clearPending && pendingName != null)
+          'pending_school_name': pendingName,
+      },
+      where: 'id = ?',
+      whereArgs: [profileId],
+    );
+  }
+
+  /// Tras sincronizar catálogos: si la escuela pendiente ya existe en el
+  /// catálogo local (mismo municipio, sin distinguir mayúsculas), se enlaza
+  /// y se limpia el pendiente. Devuelve el id enlazado o null.
+  Future<String?> linkPendingSchoolFromCatalog() async {
+    final db = await _dbProvider.database;
+    final profiles = await db.query(Tables.profile, limit: 1);
+    if (profiles.isEmpty) return null;
+    final profileRow = profiles.first;
+    final profileId = profileRow['id']?.toString() ?? '1';
+    final municipalityId = profileRow['municipality_id']?.toString() ?? '';
+    var pendingName =
+        profileRow['pending_school_name']?.toString().trim() ?? '';
+    final pendingId = profileRow['pending_school_suggestion_id'];
+
+    // Perfiles viejos: el nombre pendiente vive en la cola local.
+    if (pendingName.isEmpty && pendingId != null) {
+      final queueRows = await db.query(
+        Tables.catalogSuggestionQueue,
+        columns: ['name', 'municipality_id'],
+        where: 'id = ? AND kind = ?',
+        whereArgs: [pendingId, 'escuela'],
+        limit: 1,
+      );
+      if (queueRows.isNotEmpty) {
+        pendingName = queueRows.first['name']?.toString().trim() ?? '';
+      }
+    }
+    if (pendingName.isEmpty) return null;
+
+    final schools = await db.query(
+      Tables.schools,
+      columns: ['id'],
+      where: municipalityId.isEmpty
+          ? 'LOWER(name) = LOWER(?) AND active = 1'
+          : 'municipality_id = ? AND LOWER(name) = LOWER(?) AND active = 1',
+      whereArgs: municipalityId.isEmpty
+          ? [pendingName]
+          : [municipalityId, pendingName],
+      limit: 1,
+    );
+    if (schools.isEmpty) return null;
+    final schoolId = schools.first['id']?.toString();
+    if (schoolId == null || schoolId.isEmpty) return null;
+
+    await updatePendingSchool(
+      profileId: profileId,
+      status: 'approved',
+      schoolId: schoolId,
+      clearPending: true,
+    );
+    return schoolId;
+  }
+
   Future<UserProfile?> getProfile() async {
     try {
       final db = await _dbProvider.database;
@@ -257,6 +357,7 @@ class ProfileRepository {
             profileRow['school'] ??
             'No especificada',
         'pending_school_name': pendingSchoolName,
+        'pending_school_status': profileRow['pending_school_status'],
       };
 
       // 6. Consultar idiomas del perfil

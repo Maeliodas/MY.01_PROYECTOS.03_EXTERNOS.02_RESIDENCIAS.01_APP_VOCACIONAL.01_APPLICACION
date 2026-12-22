@@ -2,6 +2,7 @@ import 'package:app_vocacional/core/network/dashboard_api.dart';
 import 'package:app_vocacional/core/sync/sync_queue.dart';
 import 'package:app_vocacional/core/sync/sync_service.dart';
 import 'package:app_vocacional/features/avatar/domain/models/avatar_config.dart';
+import 'package:app_vocacional/features/profile/data/repositories/profile_repository.dart';
 import 'package:app_vocacional/features/profile/domain/entities/user_profile.dart';
 import 'package:app_vocacional/features/result/data/result_local_datasource.dart';
 import 'package:app_vocacional/features/result/domain/models/career_match.dart';
@@ -12,11 +13,49 @@ import 'package:flutter_test/flutter_test.dart';
 class _FakeApi extends DashboardApi {
   bool sendResult = true;
   int sendCalls = 0;
+  Map<String, dynamic>? suggestionStatus;
+  int statusCalls = 0;
 
   @override
   Future<bool> sendEvaluation(Map<String, dynamic> payload) async {
     sendCalls++;
     return sendResult;
+  }
+
+  @override
+  Future<Map<String, dynamic>?> fetchSuggestionStatus({
+    required String kind,
+    required String name,
+    String? variant,
+    String? municipalityId,
+    String? stateId,
+  }) async {
+    statusCalls++;
+    return suggestionStatus;
+  }
+}
+
+class _FakeProfiles extends ProfileRepository {
+  Map<String, Object?>? state;
+  final List<Map<String, Object?>> updates = [];
+
+  @override
+  Future<Map<String, Object?>?> getPendingSchoolState(String profileId) async =>
+      state;
+
+  @override
+  Future<void> updatePendingSchool({
+    required String profileId,
+    required String? status,
+    String? schoolId,
+    bool clearPending = false,
+    String? pendingName,
+  }) async {
+    updates.add({
+      'status': status,
+      'school_id': schoolId,
+      'clearPending': clearPending,
+    });
   }
 }
 
@@ -30,6 +69,7 @@ class _FakeItem {
 
 class _FakeQueue extends SyncQueue {
   final List<_FakeItem> items = [];
+  Map<String, dynamic>? lastPayload;
 
   @override
   Future<void> addToQueue({
@@ -37,6 +77,7 @@ class _FakeQueue extends SyncQueue {
     required String sessionId,
     required Map<String, dynamic> payload,
   }) async {
+    lastPayload = payload;
     items.removeWhere((i) => i.id == id);
     items.add(_FakeItem(id, payload, 0, 'pending'));
   }
@@ -123,12 +164,14 @@ SyncService _service({
   required _FakeQueue queue,
   required _FakeResults results,
   required bool backend,
+  _FakeProfiles? profiles,
 }) =>
     SyncService(
       api: api,
       queue: queue,
       results: results,
       tests: _FakeTests(),
+      profiles: profiles ?? _FakeProfiles(),
       hasBackend: () async => backend,
     );
 
@@ -136,14 +179,24 @@ UserProfile _profile({
   List<String> languageIds = const [],
   List<String> languagesList = const [],
   List<String?> languageVariants = const [],
+  String? stateId = '20',
+  String? municipalityId = '20-184',
+  String? schoolId,
+  String? pendingSchoolName,
+  String? pendingSchoolStatus,
 }) =>
     UserProfile(
       id: 'p1',
       name: 'Ana',
       age: 17,
       gender: 'Femenino',
+      stateId: stateId,
       state: 'Oaxaca',
+      municipalityId: municipalityId,
       municipality: 'Tuxtepec',
+      schoolId: schoolId,
+      pendingSchoolName: pendingSchoolName,
+      pendingSchoolStatus: pendingSchoolStatus,
       school: 'Escuela',
       speaksLanguages: languagesList.isNotEmpty,
       languageIds: languageIds,
@@ -266,6 +319,110 @@ void main() {
       expect(await service.retryItem('r9'), isTrue);
       expect(queue.items, isEmpty);
       expect(await results.isSynced('r9'), isTrue);
+    });
+  });
+
+  group('SyncService escuela sugerida pendiente', () {
+    Future<Map<String, dynamic>> studentPayload(
+      SyncService service,
+      _FakeQueue queue,
+    ) async {
+      await _process(service, profile: _profile(pendingSchoolName: 'Prueba10'));
+      return Map<String, dynamic>.from(
+        queue.lastPayload!['student'] as Map,
+      );
+    }
+
+    test('pendiente: se sigue enviando pending_school con municipio', () async {
+      final api = _FakeApi()..suggestionStatus = {'status': 'pending'};
+      final queue = _FakeQueue();
+      final profiles = _FakeProfiles();
+      final service = _service(
+          api: api,
+          queue: queue,
+          results: _FakeResults(),
+          backend: true,
+          profiles: profiles);
+
+      final student = await studentPayload(service, queue);
+      expect(student['pending_school'], {
+        'name': 'Prueba10',
+        'municipality_id': '20-184',
+      });
+      expect(student['school_id'], isNull);
+      expect(profiles.updates.last['status'], 'pending');
+    });
+
+    test('rechazada: no se envía pending_school y se limpia', () async {
+      final api = _FakeApi()..suggestionStatus = {'status': 'rejected'};
+      final queue = _FakeQueue();
+      final profiles = _FakeProfiles();
+      final service = _service(
+          api: api,
+          queue: queue,
+          results: _FakeResults(),
+          backend: true,
+          profiles: profiles);
+
+      final student = await studentPayload(service, queue);
+      expect(student.containsKey('pending_school'), isFalse);
+      expect(profiles.updates.last['status'], 'rejected');
+      expect(profiles.updates.last['clearPending'], isTrue);
+    });
+
+    test('aprobada: se envía school_id y se limpia el pendiente', () async {
+      final api = _FakeApi()
+        ..suggestionStatus = {
+          'status': 'approved',
+          'school_id': 'escuela_9',
+        };
+      final queue = _FakeQueue();
+      final profiles = _FakeProfiles();
+      final service = _service(
+          api: api,
+          queue: queue,
+          results: _FakeResults(),
+          backend: true,
+          profiles: profiles);
+
+      final student = await studentPayload(service, queue);
+      expect(student['school_id'], 'escuela_9');
+      expect(student.containsKey('pending_school'), isFalse);
+      expect(student['school'], 'Prueba10');
+      expect(profiles.updates.last['status'], 'approved');
+      expect(profiles.updates.last['school_id'], 'escuela_9');
+    });
+
+    test('sin red al consultar: no limpia nada y reintenta después', () async {
+      final api = _FakeApi()..suggestionStatus = null;
+      final queue = _FakeQueue();
+      final profiles = _FakeProfiles();
+      final service = _service(
+          api: api,
+          queue: queue,
+          results: _FakeResults(),
+          backend: true,
+          profiles: profiles);
+
+      final student = await studentPayload(service, queue);
+      expect(student['pending_school']['name'], 'Prueba10');
+      expect(profiles.updates, isEmpty);
+    });
+
+    test('rechazo persistido: sin red tampoco se reenvía', () async {
+      final api = _FakeApi();
+      final queue = _FakeQueue();
+      final profiles = _FakeProfiles()
+        ..state = {'pending_school_status': 'rejected'};
+      final service = _service(
+          api: api,
+          queue: queue,
+          results: _FakeResults(),
+          backend: false,
+          profiles: profiles);
+
+      final student = await studentPayload(service, queue);
+      expect(student.containsKey('pending_school'), isFalse);
     });
   });
 }

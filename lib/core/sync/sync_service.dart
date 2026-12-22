@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import '../../features/profile/data/repositories/profile_repository.dart';
 import '../../features/profile/domain/entities/user_profile.dart';
 import '../../features/result/data/result_local_datasource.dart';
 import '../../features/result/domain/models/career_match.dart';
@@ -17,17 +18,20 @@ class SyncService {
     SyncQueue? queue,
     ResultLocalDatasource? results,
     TestLocalDatasource? tests,
+    ProfileRepository? profiles,
     Future<bool> Function()? hasBackend,
   })  : _api = api ?? DashboardApi(),
         _queue = queue ?? SyncQueue(),
         _results = results ?? ResultLocalDatasource(),
         _tests = tests ?? TestLocalDatasource(),
+        _profiles = profiles ?? ProfileRepository(),
         _hasBackend = hasBackend ?? NetworkInfo.hasBackendConnection;
 
   final DashboardApi _api;
   final SyncQueue _queue;
   final ResultLocalDatasource _results;
   final TestLocalDatasource _tests;
+  final ProfileRepository _profiles;
   final Future<bool> Function() _hasBackend;
   bool _processingQueue = false;
 
@@ -137,6 +141,10 @@ class SyncService {
     }
 
     final openAnswers = await _tests.getCareerOpenAnswers(sessionId);
+    // Resuelve la escuela sugerida pendiente contra el panel (o el catálogo
+    // local) antes de armar el payload: rechazada no se reenvía, aprobada se
+    // enlaza como school_id y pendiente se sigue enviando.
+    final pendingSchool = await _resolvePendingSchool(profile);
     final payload = <String, dynamic>{
       'result_id': resultId,
       'session_id': sessionId,
@@ -149,11 +157,13 @@ class SyncService {
         'state': profile.state,
         'municipality_id': profile.municipalityId,
         'municipality': profile.municipality,
-        'school_id': profile.schoolId,
-        'school': profile.school,
-        if (profile.schoolId == null && profile.pendingSchoolName != null)
+        'school_id': pendingSchool.schoolId,
+        'school': pendingSchool.schoolName,
+        if (pendingSchool.schoolId == null &&
+            pendingSchool.pendingName != null &&
+            pendingSchool.pendingName!.isNotEmpty)
           'pending_school': {
-            'name': profile.pendingSchoolName,
+            'name': pendingSchool.pendingName,
             'municipality_id': profile.municipalityId,
           },
         'language_ids': profile.languageIds,
@@ -194,6 +204,136 @@ class SyncService {
       }
     }
     return false;
+  }
+
+  /// Decide qué mandar como escuela: id enlazado, ninguna (rechazada) o
+  /// pendiente. Nunca limpia nada si la consulta falla por red.
+  Future<({String? schoolId, String schoolName, String? pendingName})>
+      _resolvePendingSchool(UserProfile profile) async {
+    var schoolId = profile.schoolId;
+    var schoolName = profile.school;
+    var pendingName = profile.pendingSchoolName;
+    var persistedStatus = profile.pendingSchoolStatus;
+
+    // Copia fresca de la BD: el estado en memoria puede ser viejo.
+    try {
+      final persisted = await _profiles.getPendingSchoolState(profile.id);
+      if (persisted != null) {
+        final status = persisted['pending_school_status']?.toString();
+        if (status != null && status.isNotEmpty) persistedStatus = status;
+        final persistedSchool = persisted['school_id']?.toString() ?? '';
+        if ((schoolId == null || schoolId.isEmpty) &&
+            persistedSchool.isNotEmpty) {
+          schoolId = persistedSchool;
+        }
+        final persistedPending =
+            persisted['pending_school_name']?.toString() ?? '';
+        if ((pendingName == null || pendingName.isEmpty) &&
+            persistedPending.isNotEmpty) {
+          pendingName = persistedPending;
+        }
+      }
+    } catch (_) {
+      // Sin acceso a la BD se conserva lo que trae el perfil en memoria.
+    }
+
+    // Rechazada conocida: no se reenvía aunque no haya red ahora.
+    if (persistedStatus == 'rejected' && schoolId == null) {
+      pendingName = null;
+    }
+
+    if (pendingName != null && pendingName.isNotEmpty && schoolId == null) {
+      // 1. ¿Ya existe en el catálogo local? (mismo municipio, sin mayúsculas)
+      String? catalogId;
+      try {
+        final db = await AppDatabase.instance.database;
+        final hasMunicipality = profile.municipalityId != null &&
+            profile.municipalityId!.isNotEmpty;
+        final rows = await db.query(
+          Tables.schools,
+          columns: ['id', 'name'],
+          where: hasMunicipality
+              ? 'municipality_id = ? AND LOWER(name) = LOWER(?) AND active = 1'
+              : 'LOWER(name) = LOWER(?) AND active = 1',
+          whereArgs: hasMunicipality
+              ? [profile.municipalityId, pendingName]
+              : [pendingName],
+          limit: 1,
+        );
+        if (rows.isNotEmpty) {
+          catalogId = rows.first['id']?.toString();
+          schoolName = rows.first['name']?.toString() ?? schoolName;
+        }
+      } catch (_) {
+        // Catálogo no disponible: se decide con el panel o se deja igual.
+      }
+
+      if (catalogId != null && catalogId.isNotEmpty) {
+        schoolId = catalogId;
+        pendingName = null;
+        await _persistPendingSchool(
+          profile.id,
+          status: 'approved',
+          schoolId: catalogId,
+          clearPending: true,
+        );
+      } else if (await _hasBackend()) {
+        final status = await _api.fetchSuggestionStatus(
+          kind: 'escuela',
+          name: pendingName,
+          municipalityId: profile.municipalityId,
+          stateId: profile.stateId,
+        );
+        final value = status?['status']?.toString();
+        final approvedId = status?['school_id']?.toString() ?? '';
+        if (value == 'rejected') {
+          pendingName = null;
+          await _persistPendingSchool(
+            profile.id,
+            status: 'rejected',
+            clearPending: true,
+          );
+        } else if (value == 'approved' && approvedId.isNotEmpty) {
+          schoolId = approvedId;
+          // El catálogo local aún puede no tenerla: se conserva el nombre
+          // sugerido para mostrarlo en el panel.
+          schoolName = pendingName;
+          pendingName = null;
+          await _persistPendingSchool(
+            profile.id,
+            status: 'approved',
+            schoolId: approvedId,
+            clearPending: true,
+          );
+        } else if (value == 'pending') {
+          await _persistPendingSchool(profile.id, status: 'pending');
+        }
+      }
+    }
+
+    return (
+      schoolId: schoolId,
+      schoolName: schoolName,
+      pendingName: pendingName,
+    );
+  }
+
+  Future<void> _persistPendingSchool(
+    String profileId, {
+    required String status,
+    String? schoolId,
+    bool clearPending = false,
+  }) async {
+    try {
+      await _profiles.updatePendingSchool(
+        profileId: profileId,
+        status: status,
+        schoolId: schoolId,
+        clearPending: clearPending,
+      );
+    } catch (_) {
+      // Si no se puede persistir, el siguiente envío lo reintenta.
+    }
   }
 
   /// Solo por compatibilidad con ids antiguos o personalizados sin fila

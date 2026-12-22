@@ -1,6 +1,7 @@
 import 'package:sqflite/sqflite.dart';
 
 import '../../features/catalog/data/catalog_repository.dart';
+import '../../features/profile/data/repositories/profile_repository.dart';
 import '../database/app_database.dart';
 import '../database/tables.dart';
 import '../network/dashboard_api.dart';
@@ -10,13 +11,16 @@ class CatalogSyncService {
   CatalogSyncService({
     DashboardApi? api,
     CatalogRepository? repository,
+    ProfileRepository? profiles,
     Future<bool> Function()? hasBackend,
   })  : _api = api ?? DashboardApi(),
         _repository = repository ?? CatalogRepository(),
+        _profiles = profiles ?? ProfileRepository(),
         _hasBackend = hasBackend ?? NetworkInfo.hasBackendConnection;
 
   final DashboardApi _api;
   final CatalogRepository _repository;
+  final ProfileRepository _profiles;
   final Future<bool> Function() _hasBackend;
   Future<bool>? _inFlightDownload;
 
@@ -43,6 +47,13 @@ class CatalogSyncService {
     final snapshot = await _api.fetchCatalogSnapshot();
     if (snapshot == null) return false;
     await _repository.applyServerSnapshot(snapshot);
+    // Si la escuela pendiente ya llegó al catálogo (p. ej. el panel aprobó
+    // la sugerencia), se enlaza al perfil y se limpia el pendiente.
+    try {
+      await _profiles.linkPendingSchoolFromCatalog();
+    } catch (_) {
+      // El enlace se reintenta en el siguiente sync; no bloquea catálogos.
+    }
     return true;
   }
 

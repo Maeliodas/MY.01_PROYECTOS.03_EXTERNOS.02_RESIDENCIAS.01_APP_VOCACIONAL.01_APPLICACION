@@ -51,4 +51,7 @@ app.*.map.json
 node_modules/
 admin_panel/node_modules/
 
+# Pruebas locales: no se suben al repositorio
+/test/
+
 *zip

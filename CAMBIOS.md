@@ -4,7 +4,38 @@
 > no se crean archivos nuevos por subversión. El `README.md` principal solo
 > resume los cambios principales de la versión actual.
 
-## 1.4.0-8 (actual)
+## 1.4.0-9 (actual)
+
+Versión **1**, sub modificación semigrande **4**, subcambios menores **0**, revisión **9**.
+La app consulta el estado de la escuela sugerida antes de enviar una evaluación: una sugerencia rechazada deja de reenviarse, una aprobada se enlaza como escuela real y una pendiente se sigue enviando. También se enlaza sola al sincronizar el catálogo si la escuela ya llegó.
+
+### Estado de la sugerencia de escuela
+- `dashboard_api.dart`: nuevo `fetchSuggestionStatus` → `GET /api/suggestion-status` con `kind`, `name`, `municipality_id`, `state_id` y `variant` opcionales. Devuelve `{status, suggestion_id, school_id?}` o null si no hay red o el panel no expone el endpoint (paneles viejos); en ese caso no se limpia nada local.
+- `sync_service.dart` (`_resolvePendingSchool`, antes de armar `pending_school`):
+  - `rejected` → se limpia el pendiente y **no** se envía `pending_school`.
+  - `approved` con `school_id` → se envía `school_id` (y el nombre sugerido como `school` mientras el catálogo local no lo tenga) y se limpia el pendiente.
+  - `pending` o sin estado → se envía `pending_school` con nombre y municipio del perfil, como hoy.
+  - Si la consulta falla por red no se limpia nada: se reintenta en el siguiente envío.
+- Si la escuela pendiente ya existe en el catálogo local (mismo municipio, sin distinguir mayúsculas), se enlaza directo sin consultar el panel.
+- `catalog_sync_service.dart`: tras aplicar el snapshot se intenta enlazar la escuela pendiente al catálogo y limpiar el pendiente.
+- Lo aprendido se persiste en el perfil con **migración aditiva** del asset (versión 8): `user_profile` gana `pending_school_name` y `pending_school_status` con `ALTER TABLE` (sin recrear la tabla); `_assetDbVersion` sube a 8 y el salvamento existente conserva los datos del usuario al actualizar. Así, una sugerencia rechazada tampoco se reenvía cuando el siguiente envío ocurre sin red.
+- `suggestSchool()` sigue devolviendo el id local de la cola: el endpoint trabaja por nombre+municipio, así que no se guarda el id del servidor.
+
+### Criterios de aceptación cubiertos
+- Rechazada: el siguiente test no incluye `pending_school` (con o sin red).
+- Aprobada: el test envía `school_id` y el panel muestra la escuela real.
+- Pendiente: se sigue enviando y los registros nuevos quedan enlazados.
+- Reiniciar el test conserva `state_id`/`municipality_id` (persistidos desde la revisión 8).
+
+### Pruebas
+- Suite de 36 a **41 pruebas**: estado rechazado/aprobado/pendiente/sin red en `SyncService`, rechazo persistido sin red, y captura del payload encolado. `flutter analyze` sin issues.
+
+### Repositorio
+- `.gitignore`: la carpeta `/test/` ya no se versiona (las pruebas quedan solo locales). Las pruebas ya comprometidas en el historial se retiran con `git rm -r --cached test` cuando se haga el siguiente commit.
+
+---
+
+## 1.4.0-8 (anterior)
 
 Versión **1**, sub modificación semigrande **4**, subcambios menores **0**, revisión **8**.
 Se elimina el chip duplicado al agregar una variante a una lengua o idioma que ya existe en el catálogo: la selección del catálogo ya muestra «Nombre · Variante», así que la vía «Agregar mi variante» ya no registra además un chip de personalización. Se vio en el video de prueba con «Japonés · Hsisis» apareciendo dos veces (chip de catálogo marcado + chip personalizado). Aplica igual a lenguas originarias e idiomas porque comparten el mismo flujo.
