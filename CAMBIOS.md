@@ -4,7 +4,22 @@
 > no se crean archivos nuevos por subversión. El `README.md` principal solo
 > resume los cambios principales de la versión actual.
 
-## 1.4.0-6 (actual)
+## 1.4.0-7 (actual)
+
+Versión **1**, sub modificación semigrande **4**, subcambios menores **0**, revisión **7**.
+El selector de variantes nunca se queda sin «Sin variante» y las selecciones que desaparecen del catálogo ya no se pierden en silencio al guardar.
+
+### Cambios
+- `school_data_page.dart` (`_pickLanguageVariant`): «Sin variante» siempre se ofrece. Si el catálogo trae la fila base se elige esa; si no (p. ej. fue dada de baja en el panel), aparece como opción sintética que guarda la lengua sin variante en el perfil, sin volver a sugerirla al panel (evita ciclos de alta/baja).
+- `school_data_page.dart` (selección fantasma): se conserva el nombre por id (`selectedLanguageNamesById`). Si una fila elegida deja de llegar tras una sincronización, el chip sigue marcado (con su variante guardada), el renglón «Agregar mi variante» sigue disponible y al guardar el perfil no se descarta: se registra como entrada del usuario sin FK al catálogo. Deseleccionar o editar limpia también esos ids.
+- Verificación del panel (otra sesión, versión 1.3.12-6): el panel NO desactiva la fila base al crear variantes; el snapshot devuelve base + variantes activas. Este cambio de la app cubre igualmente catálogos viejos o filas dadas de baja a mano.
+
+### Verificación
+- `flutter analyze` sin issues y suite completa en verde (34/34).
+
+---
+
+## 1.4.0-6 (anterior)
 
 Versión **1**, sub modificación semigrande **4**, subcambios menores **0**, revisión **6**.
 Diálogo de variante con dos acciones en horizontal (`Cancelar` / `Guardar`) y avatar sin datos muertos: el JSON del perfil guarda solo lo que la app muestra.

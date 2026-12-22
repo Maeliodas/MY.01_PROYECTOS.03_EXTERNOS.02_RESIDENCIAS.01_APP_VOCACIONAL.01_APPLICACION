@@ -27,6 +27,9 @@ class _SchoolDataPageState extends ConsumerState<SchoolDataPage> {
   bool speaksLanguages = false;
   final selectedLanguageIds = <String>{};
   final selectedLanguageNames = <String>{};
+  // Nombre por id elegido: permite conservar una selección aunque su fila
+  // desaparezca del catálogo (p. ej. el panel dio de baja esa variante).
+  final selectedLanguageNamesById = <String, String>{};
   final selectedLanguageVariants = <String, String?>{};
   final customLanguageNames = <String, String>{};
   final customLanguageVariants = <String, String>{};
@@ -343,6 +346,18 @@ class _SchoolDataPageState extends ConsumerState<SchoolDataPage> {
       if (l.variant == null) return true;
       return groups[l.name.toLowerCase()]?.length == 1;
     }).toList();
+    // Selecciones fantasma (id fuera del catálogo) sin variante: también
+    // pueden escribir la suya en vez de perderla al guardar.
+    for (final group in groups.values) {
+      final first = group.first;
+      if (group.any((l) => selectedLanguageIds.contains(l.id))) continue;
+      final ghostId = _ghostSelectedId(first.name);
+      if (ghostId != null && selectedLanguageVariants[ghostId] == null) {
+        selectedWithoutVariant.add(
+          Language(id: ghostId, name: first.name, type: first.type),
+        );
+      }
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -358,25 +373,23 @@ class _SchoolDataPageState extends ConsumerState<SchoolDataPage> {
                 break;
               }
             }
-            final selectedVariant = selectedRow?.variant;
-            final label = selectedVariant == null
-                ? first.name
-                : '${first.name} · $selectedVariant';
+            final ghostId =
+                selectedRow == null ? _ghostSelectedId(first.name) : null;
+            final isSelected = selectedRow != null || ghostId != null;
+            final selectedVariant = selectedRow?.variant ??
+                (ghostId == null ? null : selectedLanguageVariants[ghostId]);
+            final label = (isSelected && selectedVariant != null)
+                ? '${first.name} · $selectedVariant'
+                : first.name;
             return FilterChip(
               label: Text(label),
-              selected: selectedRow != null,
+              selected: isSelected,
               selectedColor: Theme.of(context).brightness == Brightness.dark
                   ? AppColors.primaryOnDarkContainer
                   : AppColors.secondaryLight,
               onSelected: (value) async {
                 if (!value) {
-                  setState(() {
-                    for (final row in group) {
-                      selectedLanguageIds.remove(row.id);
-                      selectedLanguageVariants.remove(row.id);
-                    }
-                    selectedLanguageNames.remove(first.name);
-                  });
+                  _clearGroupSelection(group);
                   return;
                 }
                 if (group.length == 1) {
@@ -387,6 +400,14 @@ class _SchoolDataPageState extends ConsumerState<SchoolDataPage> {
                 if (result == null || !mounted) return;
                 if (result.writeOwn) {
                   await _addVariantToExistingLanguage(group.first);
+                } else if (result.noVariant) {
+                  _clearGroupSelection(group);
+                  await _registerCustomLanguage(
+                    kind: first.type,
+                    name: first.name,
+                    notifyPanel: false,
+                    showChip: false,
+                  );
                 } else if (result.picked != null) {
                   _selectCatalogLanguage(group, result.picked!);
                 }
@@ -418,22 +439,56 @@ class _SchoolDataPageState extends ConsumerState<SchoolDataPage> {
     );
   }
 
-  void _selectCatalogLanguage(List<Language> group, Language picked) {
-    setState(() {
-      for (final row in group) {
-        selectedLanguageIds.remove(row.id);
-        selectedLanguageVariants.remove(row.id);
+  /// Id elegido cuyo nombre coincide pero cuya fila ya no llega del
+  /// catálogo (se conserva para poder mostrarlo y quitarlo).
+  String? _ghostSelectedId(String name) {
+    final normalized = name.toLowerCase();
+    for (final id in selectedLanguageIds) {
+      if ((selectedLanguageNamesById[id] ?? '').toLowerCase() == normalized) {
+        return id;
       }
+    }
+    return null;
+  }
+
+  /// Quita la selección de un grupo (fila de catálogo o fantasma) y su nombre.
+  void _clearGroupSelection(List<Language> group) {
+    final name = group.first.name.toLowerCase();
+    setState(() {
+      final ids = <String>{
+        ...group.map((row) => row.id),
+        ...selectedLanguageIds.where(
+          (id) => (selectedLanguageNamesById[id] ?? '').toLowerCase() == name,
+        ),
+      };
+      for (final id in ids) {
+        selectedLanguageIds.remove(id);
+        selectedLanguageVariants.remove(id);
+        selectedLanguageNamesById.remove(id);
+        customLanguageNames.remove(id);
+        customLanguageVariants.remove(id);
+      }
+      selectedLanguageNames.remove(group.first.name);
+    });
+  }
+
+  void _selectCatalogLanguage(List<Language> group, Language picked) {
+    _clearGroupSelection(group);
+    setState(() {
       selectedLanguageIds.add(picked.id);
       selectedLanguageNames.add(picked.name);
+      selectedLanguageNamesById[picked.id] = picked.name;
       selectedLanguageVariants[picked.id] = picked.variant;
     });
   }
 
-  Future<({Language? picked, bool writeOwn})?> _pickLanguageVariant(
-    List<Language> group,
-  ) {
-    return showDialog<({Language? picked, bool writeOwn})>(
+  Future<({Language? picked, bool writeOwn, bool noVariant})?>
+      _pickLanguageVariant(List<Language> group) {
+    // «Sin variante» siempre se ofrece: si el catálogo no trae la fila base
+    // (p. ej. se dio de baja), se elige como opción sintética en vez de
+    // desaparecer del selector.
+    final hasBase = group.any((row) => row.variant == null);
+    return showDialog<({Language? picked, bool writeOwn, bool noVariant})>(
       context: context,
       builder: (dialogContext) => SimpleDialog(
         title: Text(group.first.name),
@@ -446,10 +501,20 @@ class _SchoolDataPageState extends ConsumerState<SchoolDataPage> {
                   : null,
               onTap: () => Navigator.pop(
                 dialogContext,
-                (picked: row, writeOwn: false),
+                (picked: row, writeOwn: false, noVariant: false),
               ),
             ),
           ),
+          if (!hasBase)
+            ListTile(
+              leading: const Icon(Icons.remove_circle_outline_rounded),
+              title: const Text('Sin variante'),
+              subtitle: const Text('Si tu lengua o idioma no tiene variante'),
+              onTap: () => Navigator.pop(
+                dialogContext,
+                (picked: null, writeOwn: false, noVariant: true),
+              ),
+            ),
           const Divider(),
           ListTile(
             leading: const Icon(Icons.edit_outlined),
@@ -457,7 +522,7 @@ class _SchoolDataPageState extends ConsumerState<SchoolDataPage> {
             subtitle: const Text('Si hablas otra variante no listada'),
             onTap: () => Navigator.pop(
               dialogContext,
-              (picked: null, writeOwn: true),
+              (picked: null, writeOwn: true, noVariant: false),
             ),
           ),
         ],
@@ -545,6 +610,7 @@ class _SchoolDataPageState extends ConsumerState<SchoolDataPage> {
             customLanguageVariants.remove(entry.key);
             selectedLanguageIds.remove(entry.key);
             selectedLanguageVariants.remove(entry.key);
+            selectedLanguageNamesById.remove(entry.key);
             selectedLanguageNames.remove(entry.value);
           }),
         );
@@ -580,27 +646,34 @@ class _SchoolDataPageState extends ConsumerState<SchoolDataPage> {
   }
 
   /// Registra una lengua/idioma escrito por el usuario en el perfil (con su
-  /// variante) y la sugiere al panel. Si [replacesCatalogId] viene dado, la
-  /// fila base de catálogo elegida antes se retira para no duplicar el nombre.
+  /// variante) y, si [notifyPanel], la sugiere al panel. [replacesIds] retira
+  /// selecciones previas del mismo grupo para no duplicar el nombre.
+  /// [showChip] controla si aparece como chip propio (las selecciones
+  /// sintéticas del catálogo no lo necesitan).
   Future<void> _registerCustomLanguage({
     required String kind,
     required String name,
     String? variant,
-    String? replacesCatalogId,
+    Iterable<String> replacesIds = const [],
+    bool notifyPanel = true,
+    bool showChip = true,
   }) async {
     final id = '${kind}_custom_${DateTime.now().microsecondsSinceEpoch}';
     setState(() {
-      if (replacesCatalogId != null) {
-        selectedLanguageIds.remove(replacesCatalogId);
-        selectedLanguageVariants.remove(replacesCatalogId);
+      for (final replaced in replacesIds) {
+        selectedLanguageIds.remove(replaced);
+        selectedLanguageVariants.remove(replaced);
+        selectedLanguageNamesById.remove(replaced);
       }
       selectedLanguageIds.add(id);
       selectedLanguageNames.add(name);
+      selectedLanguageNamesById[id] = name;
       selectedLanguageVariants[id] = variant;
       if (variant != null) customLanguageVariants[id] = variant;
-      customLanguageNames[id] = name;
-      _sendingSuggestion = true;
+      if (showChip) customLanguageNames[id] = name;
+      if (notifyPanel) _sendingSuggestion = true;
     });
+    if (!notifyPanel) return;
 
     final sent = await ref
         .read(catalogSyncServiceProvider)
@@ -630,7 +703,7 @@ class _SchoolDataPageState extends ConsumerState<SchoolDataPage> {
       kind: language.type,
       name: language.name,
       variant: variantResult,
-      replacesCatalogId: language.id,
+      replacesIds: [language.id],
     );
   }
 
@@ -669,7 +742,10 @@ class _SchoolDataPageState extends ConsumerState<SchoolDataPage> {
     final names = <String>[];
     final variants = <String?>[];
     for (final id in ids) {
-      final name = catalogById[id] ?? customLanguageNames[id] ?? '';
+      final name = catalogById[id] ??
+          customLanguageNames[id] ??
+          selectedLanguageNamesById[id] ??
+          '';
       if (name.isEmpty) continue;
       keptIds.add(id);
       names.add(name);
