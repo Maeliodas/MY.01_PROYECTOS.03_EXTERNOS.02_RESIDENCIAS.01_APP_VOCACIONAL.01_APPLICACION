@@ -5,7 +5,7 @@
 
   **Descubre tu camino** — Orientación vocacional con modelo RIASEC / Holland, operación offline-first y panel institucional en tiempo real.
 
-  [![release](https://img.shields.io/badge/release-1.4.0--7-1B396A?style=for-the-badge)](.)
+  [![release](https://img.shields.io/badge/release-1.4.0--8-1B396A?style=for-the-badge)](.)
   [![flutter](https://img.shields.io/badge/Flutter-3.x-02569B?style=for-the-badge&logo=flutter&logoColor=white)](.)
   [![dart](https://img.shields.io/badge/Dart-%5E3.2-0175C2?style=for-the-badge&logo=dart&logoColor=white)](.)
   [![node](https://img.shields.io/badge/Node.js-Express_4-339933?style=for-the-badge&logo=node.js&logoColor=white)](admin_panel/)
@@ -166,8 +166,8 @@ Panel en `http://localhost:8080` · Salud en `GET /health`. Detalle completo en 
 
 ## 🔢 Versionado
 
-Esquema `1.4.0-7` → versión **1**, sub modificación semigrande **4**, subcambios menores **0**, revisión **7**.
-Revisión 7: «Sin variante» siempre disponible en el selector y selecciones que desaparecen del catálogo conservadas (visibles y recuperables) en vez de perderse al guardar (detalle en `CAMBIOS.md`).
+Esquema `1.4.0-8` → versión **1**, sub modificación semigrande **4**, subcambios menores **0**, revisión **8**.
+Revisión 8: sin chip duplicado al agregar variante a una lengua/idioma existente (la selección del catálogo ya muestra «Nombre · Variante») (detalle en `CAMBIOS.md`).
 
 Detalle de esta versión en [`CAMBIOS.md`](CAMBIOS.md) (sección superior = revisión actual).
 
@@ -189,5 +189,5 @@ Detalle de esta versión en [`CAMBIOS.md`](CAMBIOS.md) (sección superior = revi
   &nbsp;&nbsp;
   <img src="assets/institution/ITTUX.png" height="50"/>
   <br/>
-  <sub>Instituto Tecnológico de Tuxtepec · App Vocacional ITTUX 1.4.0-7 · Uso institucional</sub>
+  <sub>Instituto Tecnológico de Tuxtepec · App Vocacional ITTUX 1.4.0-8 · Uso institucional</sub>
 </div>

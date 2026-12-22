@@ -484,37 +484,49 @@ class _SchoolDataPageState extends ConsumerState<SchoolDataPage> {
 
   Future<({Language? picked, bool writeOwn, bool noVariant})?>
       _pickLanguageVariant(List<Language> group) {
-    // «Sin variante» siempre se ofrece: si el catálogo no trae la fila base
-    // (p. ej. se dio de baja), se elige como opción sintética en vez de
-    // desaparecer del selector.
-    final hasBase = group.any((row) => row.variant == null);
+    // «Sin variante» se muestra siempre igual (icono + subtítulo), como en
+    // el diseño aprobado: las variantes van como filas planas y la base no
+    // se mezcla con ellas. Si existe la fila base se elige esa; si no
+    // (p. ej. se dio de baja), se elige la opción sintética.
+    Language? baseRow;
+    for (final row in group) {
+      if (row.variant == null) {
+        baseRow = row;
+        break;
+      }
+    }
     return showDialog<({Language? picked, bool writeOwn, bool noVariant})>(
       context: context,
       builder: (dialogContext) => SimpleDialog(
         title: Text(group.first.name),
         children: [
-          ...group.map(
-            (row) => ListTile(
-              title: Text(row.variant ?? 'Sin variante'),
-              trailing: selectedLanguageIds.contains(row.id)
-                  ? const Icon(Icons.check_rounded)
-                  : null,
-              onTap: () => Navigator.pop(
-                dialogContext,
-                (picked: row, writeOwn: false, noVariant: false),
+          ...group.where((row) => row.variant != null).map(
+                (row) => ListTile(
+                  title: Text(row.variant!),
+                  trailing: selectedLanguageIds.contains(row.id)
+                      ? const Icon(Icons.check_rounded)
+                      : null,
+                  onTap: () => Navigator.pop(
+                    dialogContext,
+                    (picked: row, writeOwn: false, noVariant: false),
+                  ),
+                ),
               ),
+          ListTile(
+            leading: const Icon(Icons.remove_circle_outline_rounded),
+            title: const Text('Sin variante'),
+            subtitle: const Text('Si tu lengua o idioma no tiene variante'),
+            trailing:
+                baseRow != null && selectedLanguageIds.contains(baseRow.id)
+                    ? const Icon(Icons.check_rounded)
+                    : null,
+            onTap: () => Navigator.pop(
+              dialogContext,
+              baseRow != null
+                  ? (picked: baseRow, writeOwn: false, noVariant: false)
+                  : (picked: null, writeOwn: false, noVariant: true),
             ),
           ),
-          if (!hasBase)
-            ListTile(
-              leading: const Icon(Icons.remove_circle_outline_rounded),
-              title: const Text('Sin variante'),
-              subtitle: const Text('Si tu lengua o idioma no tiene variante'),
-              onTap: () => Navigator.pop(
-                dialogContext,
-                (picked: null, writeOwn: false, noVariant: true),
-              ),
-            ),
           const Divider(),
           ListTile(
             leading: const Icon(Icons.edit_outlined),
@@ -704,6 +716,10 @@ class _SchoolDataPageState extends ConsumerState<SchoolDataPage> {
       name: language.name,
       variant: variantResult,
       replacesIds: [language.id],
+      // El chip del catálogo ya muestra «Nombre · Variante»; registrar
+      // además el chip de personalización duplicaba la misma lengua en
+      // pantalla (se veía en idiomas: «Japonés · Hsisis» dos veces).
+      showChip: false,
     );
   }
 

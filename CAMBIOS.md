@@ -4,7 +4,18 @@
 > no se crean archivos nuevos por subversión. El `README.md` principal solo
 > resume los cambios principales de la versión actual.
 
-## 1.4.0-7 (actual)
+## 1.4.0-8 (actual)
+
+Versión **1**, sub modificación semigrande **4**, subcambios menores **0**, revisión **8**.
+Se elimina el chip duplicado al agregar una variante a una lengua o idioma que ya existe en el catálogo: la selección del catálogo ya muestra «Nombre · Variante», así que la vía «Agregar mi variante» ya no registra además un chip de personalización. Se vio en el video de prueba con «Japonés · Hsisis» apareciendo dos veces (chip de catálogo marcado + chip personalizado). Aplica igual a lenguas originarias e idiomas porque comparten el mismo flujo.
+El selector de variantes muestra siempre «Sin variante» con el mismo diseño aprobado (icono + «Si tu lengua o idioma no tiene variante»): las variantes quedan como filas planas y la fila base ya no se mezcla con ellas. Antes esto dependía de si el catálogo traía o no la fila base (en el video, Akateko salía con icono y Portugués como fila plana). Si la base existe se elige esa; si no, la opción sintética.
+
+### Verificación
+- `flutter analyze` sin issues y suite completa en verde (34/34).
+
+---
+
+## 1.4.0-7 (anterior)
 
 Versión **1**, sub modificación semigrande **4**, subcambios menores **0**, revisión **7**.
 El selector de variantes nunca se queda sin «Sin variante» y las selecciones que desaparecen del catálogo ya no se pierden en silencio al guardar.
