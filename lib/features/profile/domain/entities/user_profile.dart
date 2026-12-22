@@ -95,6 +95,11 @@ class UserProfile {
       'age': age,
       'gender': gender,
       'school_id': schoolId,
+      // La procedencia se persiste: al releer el perfil (reinicio de la
+      // app o del test) no depende de resolverla desde la escuela o la
+      // sugerencia pendiente, que puede no existir ya.
+      'state_id': stateId,
+      'municipality_id': municipalityId,
       'pending_school_suggestion_id': pendingSchoolSuggestionId,
       'speaks_languages': speaksLanguages ? 1 : 0,
       'languages_list': languagesList.join(','),

@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+
 import '../../features/profile/domain/entities/user_profile.dart';
 import '../../features/result/data/result_local_datasource.dart';
 import '../../features/result/domain/models/career_match.dart';
@@ -120,6 +122,18 @@ class SyncService {
       } else {
         lenguas.add(entry);
       }
+    }
+
+    // Diagnóstico acotado: si la procedencia llegara incompleta al envío,
+    // el log lo dice con los valores exactos del perfil justo antes de
+    // encolar (sin nombres del aspirante).
+    if (profile.stateId == null || profile.municipalityId == null) {
+      debugPrint(
+        'SyncService: procedencia incompleta '
+        '(state_id=${profile.stateId}, municipality_id=${profile.municipalityId}, '
+        'school_id=${profile.schoolId}, '
+        'sugerencia_pendiente=${profile.pendingSchoolSuggestionId != null})',
+      );
     }
 
     final openAnswers = await _tests.getCareerOpenAnswers(sessionId);

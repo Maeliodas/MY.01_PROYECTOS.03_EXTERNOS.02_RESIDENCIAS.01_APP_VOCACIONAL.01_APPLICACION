@@ -10,8 +10,14 @@ Versión **1**, sub modificación semigrande **4**, subcambios menores **0**, re
 Se elimina el chip duplicado al agregar una variante a una lengua o idioma que ya existe en el catálogo: la selección del catálogo ya muestra «Nombre · Variante», así que la vía «Agregar mi variante» ya no registra además un chip de personalización. Se vio en el video de prueba con «Japonés · Hsisis» apareciendo dos veces (chip de catálogo marcado + chip personalizado). Aplica igual a lenguas originarias e idiomas porque comparten el mismo flujo.
 El selector de variantes muestra siempre «Sin variante» con el mismo diseño aprobado (icono + «Si tu lengua o idioma no tiene variante»): las variantes quedan como filas planas y la fila base ya no se mezcla con ellas. Antes esto dependía de si el catálogo traía o no la fila base (en el video, Akateko salía con icono y Portugués como fila plana). Si la base existe se elige esa; si no, la opción sintética.
 
+### Procedencia persistida en el perfil (estado/municipio que llegaban nulos al panel)
+- Causa: `user_profile` no tenía columnas `state_id`/`municipality_id` y `UserProfile.toMap()` nunca las escribía; al releer el perfil la app las re-derivaba de la escuela o de la sugerencia pendiente, y si eso no resolvía, el envío salía con estado/municipio nulos (el panel guarda tal cual lo que recibe, así que el segundo test podía llegar vacío aunque el primero no).
+- Arreglo: el asset (versión 7) agrega `state_id` y `municipality_id` a `user_profile`, y `toMap()` las persiste. Al leerlas, `getProfile` las usa de entrada y sigue resolviendo nombres/escuela igual. Los perfiles guardados antes se rellenan como siempre desde escuela/sugerencia y quedan persistidos en el siguiente guardado.
+- Diagnóstico: `SyncService` imprime en consola (solo ids y banderas, sin nombres) si la procedencia llegara incompleta justo antes de encolar el envío, para confirmarlo en la próxima corrida.
+- Con esto se cumple el criterio: tras reiniciar el test, el segundo POST lleva el mismo `state_id`/`municipality_id` que el primero, y `pending_school.municipality_id` sale del perfil aunque la fila de la sugerencia ya no exista.
+
 ### Verificación
-- `flutter analyze` sin issues y suite completa en verde (34/34).
+- `flutter analyze` sin issues y suite completa en verde (36/36), con pruebas de persistencia de la procedencia.
 
 ---
 
