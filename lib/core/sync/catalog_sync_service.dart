@@ -114,17 +114,46 @@ class CatalogSyncService {
       if (sent) return true;
     }
     final db = await AppDatabase.instance.database;
-    await db.insert(
-      Tables.catalogSuggestionQueue,
-      {
-        'kind': kind,
-        'name': clean,
-        'variant': normalizedVariant,
-        'created_at': DateTime.now().toIso8601String()
-      },
-      conflictAlgorithm: ConflictAlgorithm.ignore,
-    );
+    // Sin duplicados: si la misma sugerencia ya está en cola, se reutiliza.
+    if (await _findQueueRowId(
+          db,
+          kind: kind,
+          name: clean,
+          variant: normalizedVariant,
+        ) ==
+        null) {
+      await db.insert(
+        Tables.catalogSuggestionQueue,
+        {
+          'kind': kind,
+          'name': clean,
+          'variant': normalizedVariant,
+          'created_at': DateTime.now().toIso8601String()
+        },
+        conflictAlgorithm: ConflictAlgorithm.ignore,
+      );
+    }
     return false;
+  }
+
+  /// Fila de la cola con la misma sugerencia (tipo+nombre+variante+municipio),
+  /// para no insertar ni reenviar duplicados.
+  Future<int?> _findQueueRowId(
+    Database db, {
+    required String kind,
+    required String name,
+    String? variant,
+    String? municipalityId,
+  }) async {
+    final rows = await db.query(
+      Tables.catalogSuggestionQueue,
+      columns: ['id'],
+      where: "kind = ? AND name = ? AND COALESCE(variant,'') = ? "
+          "AND COALESCE(municipality_id,'') = ?",
+      whereArgs: [kind, name, variant ?? '', municipalityId ?? ''],
+      limit: 1,
+    );
+    return rows.isEmpty ? null : (rows.first['id'] as num?)?.toInt();
   }
 
   /// Registra una escuela no encontrada asociada a su municipio. La fila local
@@ -137,35 +166,58 @@ class CatalogSyncService {
         lower.isEmpty ? '' : lower[0].toUpperCase() + lower.substring(1);
     if (clean.length < 2) return null;
     final db = await AppDatabase.instance.database;
-    await db.insert(
+    // Reutiliza la fila existente en vez de duplicarla (el UNIQUE antiguo ya
+    // no existe) y no reenvía una sugerencia que el panel ya recibió.
+    final existing = await db.query(
       Tables.catalogSuggestionQueue,
-      {
-        'kind': 'escuela',
-        'name': clean,
-        'municipality_id': municipalityId,
-        'created_at': DateTime.now().toIso8601String(),
-      },
-      conflictAlgorithm: ConflictAlgorithm.ignore,
-    );
-    final rows = await db.query(
-      Tables.catalogSuggestionQueue,
-      columns: ['id'],
-      where: 'kind = ? AND name = ? AND municipality_id = ?',
-      whereArgs: ['escuela', clean, municipalityId],
+      columns: ['id', 'sent_at'],
+      where:
+          "kind = 'escuela' AND name = ? AND COALESCE(municipality_id,'') = ? "
+          "AND COALESCE(variant,'') = ''",
+      whereArgs: [clean, municipalityId],
       limit: 1,
     );
-    if (await _hasBackend()) {
-      await _api.sendCatalogSuggestion(
-          kind: 'escuela', name: clean, municipalityId: municipalityId);
+    int? id;
+    var alreadySent = false;
+    if (existing.isNotEmpty) {
+      id = (existing.first['id'] as num?)?.toInt();
+      alreadySent = existing.first['sent_at'] != null;
+    } else {
+      id = await db.insert(
+        Tables.catalogSuggestionQueue,
+        {
+          'kind': 'escuela',
+          'name': clean,
+          'municipality_id': municipalityId,
+          'created_at': DateTime.now().toIso8601String(),
+        },
+      );
     }
-    return rows.isEmpty ? null : (rows.first['id'] as num?)?.toInt();
+    if (!alreadySent && await _hasBackend()) {
+      final sent = await _api.sendCatalogSuggestion(
+          kind: 'escuela', name: clean, municipalityId: municipalityId);
+      if (sent && id != null) {
+        await db.update(
+          Tables.catalogSuggestionQueue,
+          {'sent_at': DateTime.now().toIso8601String()},
+          where: 'id = ?',
+          whereArgs: [id],
+        );
+      }
+    }
+    return id;
   }
 
   Future<void> _flushSuggestionQueue() async {
     try {
       final db = await AppDatabase.instance.database;
-      final rows =
-          await db.query(Tables.catalogSuggestionQueue, orderBy: 'id ASC');
+      // Solo lo nunca enviado: una sugerencia ya entregada no se repite en
+      // cada sincronización (las escuelas se conservan por la FK del perfil).
+      final rows = await db.query(
+        Tables.catalogSuggestionQueue,
+        where: 'sent_at IS NULL',
+        orderBy: 'id ASC',
+      );
       for (final row in rows) {
         final id = row['id'];
         final kind = row['kind']?.toString() ?? '';
@@ -178,9 +230,19 @@ class CatalogSyncService {
             name: name,
             municipalityId: municipalityId,
             variant: rawVariant.isEmpty ? null : rawVariant);
-        if (sent && kind != 'escuela') {
-          await db.delete(Tables.catalogSuggestionQueue,
-              where: 'id = ?', whereArgs: [id]);
+        if (sent) {
+          if (kind == 'escuela') {
+            // La fila se conserva (el perfil la referencia): se marca enviada.
+            await db.update(
+              Tables.catalogSuggestionQueue,
+              {'sent_at': DateTime.now().toIso8601String()},
+              where: 'id = ?',
+              whereArgs: [id],
+            );
+          } else {
+            await db.delete(Tables.catalogSuggestionQueue,
+                where: 'id = ?', whereArgs: [id]);
+          }
         }
       }
     } catch (_) {

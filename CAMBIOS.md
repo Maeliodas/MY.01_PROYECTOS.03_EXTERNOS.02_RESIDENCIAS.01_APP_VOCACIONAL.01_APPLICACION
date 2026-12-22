@@ -18,6 +18,8 @@ La app consulta el estado de la escuela sugerida antes de enviar una evaluación
   - Si la consulta falla por red no se limpia nada: se reintenta en el siguiente envío.
 - Si la escuela pendiente ya existe en el catálogo local (mismo municipio, sin distinguir mayúsculas), se enlaza directo sin consultar el panel.
 - `catalog_sync_service.dart`: tras aplicar el snapshot se intenta enlazar la escuela pendiente al catálogo y limpiar el pendiente.
+- Cola de sugerencias sin reenvíos: se reutiliza la fila existente en vez de duplicarla (el `UNIQUE` antiguo ya no existe) y se marca `sent_at` al entregarse; el vaciado de cola solo manda lo nunca enviado (las escuelas se conservan por la FK del perfil, las demás se borran). La tabla gana `sent_at` en la misma migración aditiva del asset.
+- Alineado al panel (revisado en solo lectura, 1.4.0-2): `normalizeGender` acepta exactamente `Masculino`/`Femenino`/`Otro` (la app ya envía eso) y `/api/evaluations` reutiliza la sugerencia pendiente enlazando al alumno sin duplicarla, por eso `pending_school` se sigue enviando mientras esté pendiente (cada registro queda enlazado; el panel ya evita repetirla).
 - Lo aprendido se persiste en el perfil con **migración aditiva** del asset (versión 8): `user_profile` gana `pending_school_name` y `pending_school_status` con `ALTER TABLE` (sin recrear la tabla); `_assetDbVersion` sube a 8 y el salvamento existente conserva los datos del usuario al actualizar. Así, una sugerencia rechazada tampoco se reenvía cuando el siguiente envío ocurre sin red.
 - `suggestSchool()` sigue devolviendo el id local de la cola: el endpoint trabaja por nombre+municipio, así que no se guarda el id del servidor.
 
