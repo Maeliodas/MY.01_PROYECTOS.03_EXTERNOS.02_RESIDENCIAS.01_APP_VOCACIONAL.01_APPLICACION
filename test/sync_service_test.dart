@@ -367,7 +367,8 @@ void main() {
       final student = await studentPayload(service, queue);
       expect(student.containsKey('pending_school'), isFalse);
       expect(profiles.updates.last['status'], 'rejected');
-      expect(profiles.updates.last['clearPending'], isTrue);
+      // El nombre se conserva para mostrarlo en el perfil; solo no se envía.
+      expect(profiles.updates.last['clearPending'], isFalse);
     });
 
     test('aprobada: se envía school_id y se limpia el pendiente', () async {

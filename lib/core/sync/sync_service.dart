@@ -287,12 +287,10 @@ class SyncService {
         final value = status?['status']?.toString();
         final approvedId = status?['school_id']?.toString() ?? '';
         if (value == 'rejected') {
-          pendingName = null;
-          await _persistPendingSchool(
-            profile.id,
-            status: 'rejected',
-            clearPending: true,
-          );
+          pendingName = null; // no se reenvía
+          // Se conserva el nombre escrito para que el estudiante siga
+          // viendo su escuela en el perfil; solo se deja de enviar.
+          await _persistPendingSchool(profile.id, status: 'rejected');
         } else if (value == 'approved' && approvedId.isNotEmpty) {
           schoolId = approvedId;
           // El catálogo local aún puede no tenerla: se conserva el nombre

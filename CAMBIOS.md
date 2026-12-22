@@ -12,7 +12,7 @@ La app consulta el estado de la escuela sugerida antes de enviar una evaluación
 ### Estado de la sugerencia de escuela
 - `dashboard_api.dart`: nuevo `fetchSuggestionStatus` → `GET /api/suggestion-status` con `kind`, `name`, `municipality_id`, `state_id` y `variant` opcionales. Devuelve `{status, suggestion_id, school_id?}` o null si no hay red o el panel no expone el endpoint (paneles viejos); en ese caso no se limpia nada local.
 - `sync_service.dart` (`_resolvePendingSchool`, antes de armar `pending_school`):
-  - `rejected` → se limpia el pendiente y **no** se envía `pending_school`.
+  - `rejected` → **no** se envía `pending_school`, pero el nombre escrito se conserva en el perfil para que el estudiante siga viendo su escuela (antes se borraba y el perfil mostraba «No especificada»).
   - `approved` con `school_id` → se envía `school_id` (y el nombre sugerido como `school` mientras el catálogo local no lo tenga) y se limpia el pendiente.
   - `pending` o sin estado → se envía `pending_school` con nombre y municipio del perfil, como hoy.
   - Si la consulta falla por red no se limpia nada: se reintenta en el siguiente envío.
