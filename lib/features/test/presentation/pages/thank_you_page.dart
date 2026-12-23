@@ -107,6 +107,8 @@ class _ThankYouPageState extends ConsumerState<ThankYouPage> {
                       'career_id': c.careerId,
                       'name': c.name,
                       'affinity': c.affinityPercentage,
+                      'profile': c.profileScore,
+                      'congruence': c.hollandCongruence,
                     })
                 .toList(),
           );

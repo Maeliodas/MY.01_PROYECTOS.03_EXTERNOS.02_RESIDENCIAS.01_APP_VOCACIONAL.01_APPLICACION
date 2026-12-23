@@ -20,17 +20,37 @@ class ResultCalculator {
     Map<int, double> answers,
     List<Question> questions,
   ) {
-    final sums = <String, double>{'R': 0, 'I': 0, 'A': 0, 'S': 0, 'E': 0, 'C': 0};
-    final counts = <String, int>{'R': 0, 'I': 0, 'A': 0, 'S': 0, 'E': 0, 'C': 0};
+    final sums = <String, double>{
+      'R': 0,
+      'I': 0,
+      'A': 0,
+      'S': 0,
+      'E': 0,
+      'C': 0
+    };
+    final counts = <String, int>{
+      'R': 0,
+      'I': 0,
+      'A': 0,
+      'S': 0,
+      'E': 0,
+      'C': 0
+    };
 
     String codeFor(RiasecDimension dimension) {
       switch (dimension) {
-        case RiasecDimension.realistic: return 'R';
-        case RiasecDimension.investigative: return 'I';
-        case RiasecDimension.artistic: return 'A';
-        case RiasecDimension.social: return 'S';
-        case RiasecDimension.enterprising: return 'E';
-        case RiasecDimension.conventional: return 'C';
+        case RiasecDimension.realistic:
+          return 'R';
+        case RiasecDimension.investigative:
+          return 'I';
+        case RiasecDimension.artistic:
+          return 'A';
+        case RiasecDimension.social:
+          return 'S';
+        case RiasecDimension.enterprising:
+          return 'E';
+        case RiasecDimension.conventional:
+          return 'C';
       }
     }
 
@@ -63,7 +83,12 @@ class ResultCalculator {
     final c = standardized('C');
 
     final scores = <String, double>{
-      'R': r, 'I': i, 'A': a, 'S': social, 'E': e, 'C': c,
+      'R': r,
+      'I': i,
+      'A': a,
+      'S': social,
+      'E': e,
+      'C': c,
     };
 
     final sortedScores = scores.entries.toList()
@@ -151,31 +176,41 @@ class ResultCalculator {
         CareerMatch(
           careerId: careerId,
           name: careerName,
-          affinityPercentage: affinity,
+          affinityPercentage: affinity.affinity,
+          profileScore: affinity.profileScore,
+          hollandCongruence: affinity.hollandCongruence,
           demandTag: '',
         ),
       );
     }
 
-    matches.sort((first, second) {
-      final affinityComparison = second.affinityPercentage.compareTo(
-        first.affinityPercentage,
-      );
-
-      if (affinityComparison != 0) {
-        return affinityComparison;
-      }
-
-      return first.name.compareTo(second.name);
-    });
+    sortMatches(matches);
 
     return matches;
+  }
+
+  /// Ordena por afinidad y desempata con sentido: primero la congruencia
+  /// Holland con el perfil del estudiante, luego el ajuste de su vector
+  /// RIASEC, y solo al final el nombre para que sea determinista.
+  static void sortMatches(List<CareerMatch> matches) {
+    matches.sort((first, second) {
+      final byAffinity =
+          second.affinityPercentage.compareTo(first.affinityPercentage);
+      if (byAffinity != 0) return byAffinity;
+      final byCongruence =
+          second.hollandCongruence.compareTo(first.hollandCongruence);
+      if (byCongruence != 0) return byCongruence;
+      final byProfile = second.profileScore.compareTo(first.profileScore);
+      if (byProfile != 0) return byProfile;
+      return first.name.compareTo(second.name);
+    });
   }
 
   /// Convierte 0–50 a 0–100.
   static double _normalize(double score) {
     return ((score.clamp(0.0, _maxDimensionScore) / _maxDimensionScore) * 100)
-        .clamp(0.0, 100.0).toDouble();
+        .clamp(0.0, 100.0)
+        .toDouble();
   }
 
   /// Calcula la afinidad final de una carrera.
@@ -184,7 +219,8 @@ class ResultCalculator {
   /// pesos del panel o código Holland si no hay pesos) con la congruencia
   /// hexagonal de Holland (28 %). Las preguntas asociadas a la carrera no
   /// suman puntos: son trazabilidad administrativa.
-  static double _calculateAffinity({
+  static ({double affinity, double profileScore, double hollandCongruence})
+      _calculateAffinity({
     required Map<String, double> userScores,
     required List<String> userCode,
     required List<String> careerCode,
@@ -208,7 +244,11 @@ class ResultCalculator {
     // Las preguntas relacionadas con una carrera sirven para trazabilidad y
     // administración del instrumento; nunca suman puntos directos a esa carrera.
     final affinity = (profileScore * 0.72) + (hollandCongruence * 0.28);
-    return affinity.clamp(0.0, 100.0).toDouble();
+    return (
+      affinity: affinity.clamp(0.0, 100.0).toDouble(),
+      profileScore: profileScore,
+      hollandCongruence: hollandCongruence,
+    );
   }
 
   static double _calculateVectorProfileScore({
@@ -219,7 +259,8 @@ class ResultCalculator {
     double weightTotal = 0;
 
     for (final dimension in _riasecOrder) {
-      final weight = (careerWeights[dimension] ?? 0).clamp(0.0, 10.0).toDouble();
+      final weight =
+          (careerWeights[dimension] ?? 0).clamp(0.0, 10.0).toDouble();
       weightedStrength += (userScores[dimension] ?? 0) * weight;
       weightTotal += weight;
     }

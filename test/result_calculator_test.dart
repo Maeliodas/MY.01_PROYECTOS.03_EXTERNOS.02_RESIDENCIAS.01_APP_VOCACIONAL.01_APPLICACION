@@ -1,5 +1,6 @@
 import 'package:app_vocacional/core/constants/riasec_constants.dart';
 import 'package:app_vocacional/features/catalog/domain/models/catalog_models.dart';
+import 'package:app_vocacional/features/result/domain/models/career_match.dart';
 import 'package:app_vocacional/features/result/domain/services/result_calculator.dart';
 import 'package:app_vocacional/features/test/domain/models/question.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -111,6 +112,76 @@ void main() {
     test('sin carreras devuelve lista vacía', () {
       final riasec = ResultCalculator.calculate({1: 5}, _six());
       expect(ResultCalculator.calculateCareerMatches(riasec, []), isEmpty);
+    });
+  });
+
+  group('ResultCalculator.sortMatches (desempate con sentido)', () {
+    CareerMatch match({
+      required String name,
+      required double affinity,
+      double congruence = 0,
+      double profile = 0,
+    }) =>
+        CareerMatch(
+          careerId: name,
+          name: name,
+          affinityPercentage: affinity,
+          hollandCongruence: congruence,
+          profileScore: profile,
+          demandTag: '',
+        );
+
+    test('afinidad empatada: gana mayor congruencia, no el alfabético', () {
+      final matches = [
+        match(name: 'aaa', affinity: 80, congruence: 10, profile: 90),
+        match(name: 'zzz', affinity: 80, congruence: 50, profile: 10),
+      ];
+      ResultCalculator.sortMatches(matches);
+      expect(matches.map((m) => m.name).toList(), ['zzz', 'aaa']);
+    });
+
+    test('congruencia empatada: gana mayor ajuste de perfil', () {
+      final matches = [
+        match(name: 'aaa', affinity: 80, congruence: 40, profile: 10),
+        match(name: 'zzz', affinity: 80, congruence: 40, profile: 70),
+      ];
+      ResultCalculator.sortMatches(matches);
+      expect(matches.map((m) => m.name).toList(), ['zzz', 'aaa']);
+    });
+
+    test('todo empatado: nombre ascendente como último recurso', () {
+      final matches = [
+        match(name: 'zzz', affinity: 80, congruence: 40, profile: 10),
+        match(name: 'aaa', affinity: 80, congruence: 40, profile: 10),
+      ];
+      ResultCalculator.sortMatches(matches);
+      expect(matches.map((m) => m.name).toList(), ['aaa', 'zzz']);
+    });
+
+    test('la afinidad manda sobre congruencia y nombre', () {
+      final matches = [
+        match(name: 'aaa', affinity: 70, congruence: 99, profile: 99),
+        match(name: 'zzz', affinity: 90, congruence: 0, profile: 0),
+      ];
+      ResultCalculator.sortMatches(matches);
+      expect(matches.map((m) => m.name).toList(), ['zzz', 'aaa']);
+    });
+
+    test('el ranking calculado llena los componentes de afinidad', () {
+      final riasec = ResultCalculator.calculate({1: 10}, _six());
+      final matches = ResultCalculator.calculateCareerMatches(riasec, [
+        const CareerCatalog(
+          id: 'c1',
+          name: 'Uno',
+          description: '',
+          hollandCode: 'RIA',
+          department: 'Dept',
+          weights: {'R': 10, 'I': 5},
+          questionIds: [],
+        ),
+      ]);
+      expect(matches.single.profileScore, inInclusiveRange(0, 100));
+      expect(matches.single.hollandCongruence, inInclusiveRange(0, 100));
     });
   });
 }

@@ -29,8 +29,18 @@ La app consulta el estado de la escuela sugerida antes de enviar una evaluación
 - Pendiente: se sigue enviando y los registros nuevos quedan enlazados.
 - Reiniciar el test conserva `state_id`/`municipality_id` (persistidos desde la revisión 8).
 
+### Catálogo inicial actualizado desde el panel (versión de datos 15)
+- `assets/database/app_vocacional_catalog.db`: `career_riasec_weights` reemplazados por los 66 pesos recalibrados del panel (verificados uno a uno contra `GET /api/catalogs`), `questions.related_career_id` queda todo en NULL como en el panel, y se eliminan 2 municipios que el panel ya no tiene (`20-209`, `20-319`, sin escuelas que los referencien). Se conservan a propósito la escuela de prueba y la lengua inactiva «c» del panel: no se siembran datos basura (deben limpiarse en el panel).
+- `_assetDbVersion` sube de 8 a **9**: los dispositivos instalados reemplazan el catálogo empaquetado y `DbSalvage` conserva perfil, resultados y colas. Una instalación nueva sin red ya calcula con los pesos nuevos; con red converge al snapshot del panel en el primer arranque (`server_catalog_version` del asset sigue en 1 a propósito).
+- Verificado con la fórmula de la app sobre el asset actualizado: un perfil I+C deja Informática/Sistemas por delante de Bioquímica (antes ganaba Bioquímica).
+
+### Desempate del ranking con sentido
+- `career_match.dart`: `CareerMatch` conserva ahora `profileScore` y `hollandCongruence` (0 por defecto para rankings antiguos guardados sin ellos).
+- `result_calculator.dart`: `_calculateAffinity` devuelve la afinidad y sus dos componentes; nuevo `sortMatches` ordena por afinidad desc y desempata por congruencia Holland desc, ajuste del vector desc y nombre asc solo como último recurso (ya no es alfabético lo primero). El ranking guardado incluye `profile` y `congruence` para futuros historiales.
+- `result_provider.dart`: al decodificar rankings guardados lee los componentes si existen (los viejos quedan en 0).
+
 ### Pruebas
-- Suite de 36 a **41 pruebas**: estado rechazado/aprobado/pendiente/sin red en `SyncService`, rechazo persistido sin red, y captura del payload encolado. `flutter analyze` sin issues.
+- Suite de 36 a **46 pruebas**: estado rechazado/aprobado/pendiente/sin red en `SyncService`, rechazo persistido sin red, captura del payload encolado, y desempates del ranking (congruencia antes que alfabético, perfil, nombre como último recurso, afinidad manda, componentes llenados). `flutter analyze` sin issues.
 
 ### Repositorio
 - `.gitignore`: la carpeta `/test/` ya no se versiona (las pruebas quedan solo locales). Las pruebas ya comprometidas en el historial se retiran con `git rm -r --cached test` cuando se haga el siguiente commit.

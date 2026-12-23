@@ -68,6 +68,9 @@ List<CareerMatch> _decodeRanking(dynamic raw) {
               careerId: item['career_id']?.toString() ?? '',
               name: item['name']?.toString() ?? 'Carrera',
               affinityPercentage: _readDouble(item['affinity']),
+              // Rankings guardados antes de esta versión no los traen: 0.
+              profileScore: _readDouble(item['profile']),
+              hollandCongruence: _readDouble(item['congruence']),
               demandTag: item['demand_tag']?.toString() ?? '',
             ))
         .where((item) => item.careerId.isNotEmpty)
