@@ -4,7 +4,23 @@
 > no se crean archivos nuevos por subversión. El `README.md` principal solo
 > resume los cambios principales de la versión actual.
 
-## 1.5.0-3 (actual)
+## 1.5.0-4 (actual)
+
+Versión **1**, sub modificación semigrande **5**, subcambios menores **0**, revisión **4**.
+Id de instalación único y señales de calidad de respuesta en cada evaluación, alineadas con los filtros del panel (perfil plano y primer test por perfil local).
+
+### Cambios
+- `sync_service.dart`: el payload envía `local_profile_id` con un **UUID estable por instalación** (persistido en `content_metadata.install_id`), en vez del id local fijo `'1'` con el que todos los aspirantes colapsaban en un solo perfil al deduplicar en el panel. El perfil interno del teléfono no cambia.
+- Cada evaluación incluye además `item_answers` (pregunta, dimensión y valor, en el orden presentado —el orden aleatorio no cambia—) y un bloque `quality` con **racha** (longstring), **variabilidad intra-persona** (IRV) y **duración** de la sesión, calculados al terminar. El panel los acepta hoy (su validador no rechaza campos extra) y podrá guardarlos/filtrarlos después; nada bloquea al estudiante.
+- `test_local_datasource.dart`: nuevo `getSessionStartedAt` para la duración; `thank_you_page.dart` pasa respuestas, orden presentado e inicio de sesión al envío.
+
+### Verificación
+- `flutter analyze` sin issues y suite completa en verde (52/52), con prueba de que `quality` e `item_answers` viajan en el payload encolado.
+- Pendiente del panel (otro chat): guardar `quality`/`item_answers`, cambiar «primer test» por «última versión a conciencia por perfil» y ampliar el filtro de planos a rango ≤ 5 (mismo criterio que el aviso de la app).
+
+---
+
+## 1.5.0-3 (anterior)
 
 Versión **1**, sub modificación semigrande **5**, subcambios menores **0**, revisión **3**.
 Fase 2 del cálculo: el componente de congruencia de la afinidad (28%) ahora es el índice C de Brown & Gore (1994) escalado a 0–100, en lugar de la congruencia propia anterior.

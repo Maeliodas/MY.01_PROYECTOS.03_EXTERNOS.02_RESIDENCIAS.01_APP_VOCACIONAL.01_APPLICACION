@@ -1,16 +1,48 @@
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart';
+import 'package:sqflite/sqflite.dart' show ConflictAlgorithm;
+import 'package:uuid/uuid.dart';
 
 import '../../features/profile/data/repositories/profile_repository.dart';
 import '../../features/profile/domain/entities/user_profile.dart';
 import '../../features/result/data/result_local_datasource.dart';
 import '../../features/result/domain/models/career_match.dart';
 import '../../features/result/domain/models/riasec_result.dart';
+import '../../core/constants/riasec_constants.dart';
 import '../../features/test/data/test_local_datasource.dart';
+import '../../features/test/domain/models/question.dart';
 import '../database/app_database.dart';
 import '../database/tables.dart';
 import '../network/dashboard_api.dart';
 import '../network/network_info.dart';
 import 'sync_queue.dart';
+
+/// Señales de calidad de respuesta calculadas al terminar el test.
+/// Viajan en el payload (`quality`); el panel hoy las ignora sin romperse
+/// y podrá guardarlas/filtrarlas después (otro chat).
+class _ResponseQuality {
+  final int? longstring;
+  final double? irv;
+  final int? durationSeconds;
+  final int answeredCount;
+  final List<Map<String, dynamic>> itemAnswers;
+
+  const _ResponseQuality({
+    required this.longstring,
+    required this.irv,
+    required this.durationSeconds,
+    required this.answeredCount,
+    required this.itemAnswers,
+  });
+
+  Map<String, dynamic> toJson() => {
+        'longstring': longstring,
+        'irv': irv,
+        'duration_seconds': durationSeconds,
+        'answered_count': answeredCount,
+      };
+}
 
 class SyncService {
   SyncService({
@@ -41,6 +73,9 @@ class SyncService {
     required UserProfile profile,
     required RiasecResult riasec,
     required CareerMatch topCareer,
+    Map<int, double>? itemAnswers,
+    List<Question>? orderedQuestions,
+    DateTime? startedAt,
   }) async {
     final lenguas = <Map<String, dynamic>>[];
     final idiomas = <Map<String, dynamic>>[];
@@ -145,11 +180,19 @@ class SyncService {
     // local) antes de armar el payload: rechazada no se reenvía, aprobada se
     // enlaza como school_id y pendiente se sigue enviando.
     final pendingSchool = await _resolvePendingSchool(profile);
+    final resolvedStartedAt =
+        startedAt ?? await _safeSessionStartedAt(sessionId);
+    final quality = _computeQuality(
+      itemAnswers: itemAnswers,
+      orderedQuestions: orderedQuestions,
+      startedAt: resolvedStartedAt,
+    );
+    final localProfileId = await _resolveLocalProfileId(profile);
     final payload = <String, dynamic>{
       'result_id': resultId,
       'session_id': sessionId,
       'student': {
-        'local_profile_id': profile.id,
+        'local_profile_id': localProfileId,
         'name': profile.name,
         'age': profile.age,
         'gender': profile.gender,
@@ -183,6 +226,8 @@ class SyncService {
         'top_career_affinity': topCareer.affinityPercentage,
       },
       'career_open_answers': openAnswers,
+      'item_answers': quality.itemAnswers,
+      'quality': quality.toJson(),
       'completed_at': DateTime.now().toIso8601String(),
     };
 
@@ -204,6 +249,124 @@ class SyncService {
       }
     }
     return false;
+  }
+
+  /// Id estable por instalación para deduplicar personas en el panel.
+  /// El id local del perfil es siempre '1' (perfil único en el dispositivo),
+  /// así que sin esto todos los aspirantes colapsan en un solo perfil.
+  Future<String> _resolveLocalProfileId(UserProfile profile) async {
+    try {
+      final db = await AppDatabase.instance.database;
+      Future<String?> readInstallId() async {
+        final rows = await db.query(
+          Tables.metadata,
+          columns: ['value'],
+          where: 'key = ?',
+          whereArgs: ['install_id'],
+          limit: 1,
+        );
+        final value =
+            rows.isEmpty ? null : rows.first['value']?.toString().trim();
+        return (value == null || value.isEmpty) ? null : value;
+      }
+
+      final existing = await readInstallId();
+      if (existing != null) return existing;
+      final generated = const Uuid().v4();
+      await db.insert(
+        Tables.metadata,
+        {'key': 'install_id', 'value': generated},
+        conflictAlgorithm: ConflictAlgorithm.ignore,
+      );
+      return await readInstallId() ?? generated;
+    } catch (_) {
+      return profile.id;
+    }
+  }
+
+  Future<DateTime?> _safeSessionStartedAt(String sessionId) async {
+    try {
+      return await _tests.getSessionStartedAt(sessionId);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Racha, variabilidad intra-persona y duración de las respuestas, en el
+  /// orden en que se presentaron (el orden aleatorio hace la racha más
+  /// informativa: incluye preguntas de dimensiones distintas).
+  _ResponseQuality _computeQuality({
+    required Map<int, double>? itemAnswers,
+    required List<Question>? orderedQuestions,
+    required DateTime? startedAt,
+  }) {
+    final ordered = <Map<String, dynamic>>[];
+    final values = <double>[];
+    if (itemAnswers != null && orderedQuestions != null) {
+      for (final q in orderedQuestions) {
+        final value = itemAnswers[q.id];
+        if (value == null) continue;
+        values.add(value);
+        ordered.add({
+          'question_id': q.id,
+          'dimension': _dimensionLetter(q.dimension),
+          'value': value,
+        });
+      }
+    }
+
+    int? longstring;
+    if (values.isNotEmpty) {
+      var run = 1;
+      var best = 1;
+      for (var i = 1; i < values.length; i++) {
+        if (values[i] == values[i - 1]) {
+          run++;
+          if (run > best) best = run;
+        } else {
+          run = 1;
+        }
+      }
+      longstring = best;
+    }
+
+    double? irv;
+    if (values.length >= 2) {
+      final mean = values.reduce((a, b) => a + b) / values.length;
+      var variance = 0.0;
+      for (final v in values) {
+        variance += (v - mean) * (v - mean);
+      }
+      variance /= values.length;
+      irv = double.parse(math.sqrt(variance).toStringAsFixed(3));
+    }
+
+    return _ResponseQuality(
+      longstring: longstring,
+      irv: irv,
+      durationSeconds: startedAt == null
+          ? null
+          : DateTime.now().difference(startedAt).inSeconds,
+      answeredCount: values.length,
+      itemAnswers: ordered,
+    );
+  }
+
+  String _dimensionLetter(RiasecDimension dimension) {
+    switch (dimension) {
+      case RiasecDimension.realistic:
+        return 'R';
+      case RiasecDimension.investigative:
+        return 'I';
+      case RiasecDimension.artistic:
+        return 'A';
+      case RiasecDimension.social:
+        return 'S';
+      case RiasecDimension.enterprising:
+        return 'E';
+      case RiasecDimension.conventional:
+        return 'C';
+    }
   }
 
   /// Decide qué mandar como escuela: id enlazado, ninguna (rechazada) o

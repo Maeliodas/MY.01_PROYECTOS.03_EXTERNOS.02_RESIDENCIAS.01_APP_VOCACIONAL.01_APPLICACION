@@ -123,12 +123,17 @@ class _ThankYouPageState extends ConsumerState<ThankYouPage> {
       }
       if (profile != null) {
         _setStatus('Enviando tu resultado…');
+        final startedAt =
+            await TestLocalDatasource().getSessionStartedAt(sessionId);
         await SyncService().processStudentResult(
           resultId: resultId,
           sessionId: sessionId,
           profile: profile,
           riasec: riasec,
           topCareer: topCareer,
+          itemAnswers: test.answers,
+          orderedQuestions: test.questions,
+          startedAt: startedAt,
         );
       }
       ref.invalidate(latestResultProvider);

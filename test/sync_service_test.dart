@@ -7,7 +7,9 @@ import 'package:app_vocacional/features/profile/domain/entities/user_profile.dar
 import 'package:app_vocacional/features/result/data/result_local_datasource.dart';
 import 'package:app_vocacional/features/result/domain/models/career_match.dart';
 import 'package:app_vocacional/features/result/domain/models/riasec_result.dart';
+import 'package:app_vocacional/core/constants/riasec_constants.dart';
 import 'package:app_vocacional/features/test/data/test_local_datasource.dart';
+import 'package:app_vocacional/features/test/domain/models/question.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 class _FakeApi extends DashboardApi {
@@ -157,6 +159,9 @@ class _FakeTests extends TestLocalDatasource {
   Future<List<Map<String, String>>> getCareerOpenAnswers(
           String sessionId) async =>
       [];
+
+  @override
+  Future<DateTime?> getSessionStartedAt(String sessionId) async => null;
 }
 
 SyncService _service({
@@ -280,6 +285,55 @@ void main() {
       ]);
       // Los ids de catálogo no cambian (cada variante es su propia fila).
       expect(student['language_ids'], ['lan_1', 'idioma_1']);
+    });
+
+    test('calidad e item_answers viajan en el payload', () async {
+      final api = _FakeApi();
+      final queue = _FakeQueue();
+      final service = _service(
+          api: api, queue: queue, results: _FakeResults(), backend: false);
+      final questions = [
+        const Question(id: 1, text: 'p1', dimension: RiasecDimension.realistic),
+        const Question(
+            id: 2, text: 'p2', dimension: RiasecDimension.investigative),
+        const Question(id: 3, text: 'p3', dimension: RiasecDimension.artistic),
+      ];
+
+      await service.processStudentResult(
+        resultId: 'r1',
+        sessionId: 's1',
+        profile: _profile(),
+        riasec: RiasecResult(
+          scoreR: 35,
+          scoreI: 35,
+          scoreA: 35,
+          scoreS: 0,
+          scoreE: 0,
+          scoreC: 0,
+          hollandCode: 'RIA',
+        ),
+        topCareer: CareerMatch(
+          careerId: 'isc',
+          name: 'Sistemas',
+          affinityPercentage: 50,
+          demandTag: '',
+        ),
+        itemAnswers: const {1: 7, 2: 7, 3: 7},
+        orderedQuestions: questions,
+        startedAt: DateTime.now().subtract(const Duration(seconds: 90)),
+      );
+
+      final payload = queue.lastPayload!;
+      expect(payload['item_answers'], [
+        {'question_id': 1, 'dimension': 'R', 'value': 7.0},
+        {'question_id': 2, 'dimension': 'I', 'value': 7.0},
+        {'question_id': 3, 'dimension': 'A', 'value': 7.0},
+      ]);
+      final quality = payload['quality'] as Map;
+      expect(quality['longstring'], 3);
+      expect(quality['irv'], 0.0);
+      expect(quality['duration_seconds'], inInclusiveRange(85, 95));
+      expect(quality['answered_count'], 3);
     });
 
     test('con backend pero envío fallido: el payload permanece en cola',
