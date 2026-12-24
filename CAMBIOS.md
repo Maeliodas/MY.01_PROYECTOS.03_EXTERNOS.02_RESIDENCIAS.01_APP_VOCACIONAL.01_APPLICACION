@@ -4,7 +4,25 @@
 > no se crean archivos nuevos por subversión. El `README.md` principal solo
 > resume los cambios principales de la versión actual.
 
-## 1.5.0-1 (actual)
+## 1.5.0-2 (actual)
+
+Versión **1**, sub modificación semigrande **5**, subcambios menores **0**, revisión **2**.
+Desempate del ranking con el índice C de Brown & Gore (1994) dentro de la décima mostrada, y afinidad con un decimal en pantalla. La afinidad principal no cambia.
+
+### Cambios
+- `result_calculator.dart`: nuevo `hollandCIndex` (comparación posición por posición pesada 3-2-1 con cercanía hexagonal 3/2/1/0, rango 0–18; índice publicado y evaluado en la literatura, J. of Vocational Behavior, DOI 10.1006/jvbe.1994.1038). `CareerMatch` conserva `cIndex` (también en el ranking guardado y al decodificar historiales).
+- `sortMatches`: ordena primero por **cubo de décima** de afinidad (lo que se lee igual en pantalla se trata como empate) y desempata por índice C desc, congruencia propia desc, ajuste del vector desc y nombre asc solo como último recurso. Ya no decide una centésima invisible.
+- Pantallas con un decimal (`toStringAsFixed(1)`): ranking, círculo MATCH, detalle de carrera e historial. La afinidad guardada y enviada no cambia.
+
+### Fase 2 (pendiente, resumen de propuesta documentada)
+- Validar pesos y congruencia contra métodos documentados antes de tocar la afinidad principal: comparar el índice C como componente completo (escalado 0–100) contra la congruencia propia actual con perfiles de prueba, tomar como referencia de calibración los pesos que en Aevum Iter rindieron bien con estudiantes de carreras avanzadas (su fórmula era la misma; lo que difería eran los datos), y solo entonces decidir si se reemplaza el 28% o se recalibra algún peso en el panel.
+
+### Verificación
+- `flutter analyze` sin issues y suite completa en verde (50/50), con pruebas del índice C (idéntico 18, intercambio 15, opuesto 0) y del desempate por décima.
+
+---
+
+## 1.5.0-1 (anterior)
 
 Versión **1**, sub modificación semigrande **5**, subcambios menores **0**, revisión **1**.
 Cambio mediano de validez de respuesta: el slider ya no trae respuesta implícita y los perfiles planos se avisan como poco diferenciados (el desempate documentado del punto 3 queda pendiente de decisión: ver la nota al final de esta sección).
@@ -15,6 +33,7 @@ Cambio mediano de validez de respuesta: el slider ya no trae respuesta implícit
 
 ### Pendiente documentado (punto 3, sin aplicar aún)
 - Desempate cuando la afinidad mostrada empata entre 2–3 carreras: hoy manda la afinidad exacta y solo empatan valores idénticos. La literatura de congruencia Holland ofrece índices publicados y evaluados —índice C de Brown & Gore (1994, «An Evaluation of Interest Congruence Indices», J. Vocational Behavior, DOI 10.1006/jvbe.1994.1038), que en ese estudio fue uno de los mejor comportados en distribución y propiedades de medición, y el índice M de Iachan (1990, DOI 10.1016/0001-8791(90)90025-W), basado en distancias hexagonales— frente a la congruencia propia actual (máx. por dimensión con pesos 1.0/0.85/0.70). Propuesta para decidir: reemplazar la congruencia propia por el índice C como componente de desempate, validando con perfiles de prueba antes de tocar la afinidad principal.
+- **Resuelto en la revisión 2 de esta línea (1.5.0-2)**: el índice C entra solo como desempate dentro de la décima mostrada; la afinidad principal no cambió. Queda pendiente la fase 2 ahí descrita.
 
 ### Verificación
 - `flutter analyze` sin issues y suite completa en verde (47/47).

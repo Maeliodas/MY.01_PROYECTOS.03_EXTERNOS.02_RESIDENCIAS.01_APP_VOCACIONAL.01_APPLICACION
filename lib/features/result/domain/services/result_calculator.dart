@@ -203,6 +203,7 @@ class ResultCalculator {
           affinityPercentage: affinity.affinity,
           profileScore: affinity.profileScore,
           hollandCongruence: affinity.hollandCongruence,
+          cIndex: hollandCIndex(userCode, careerCode),
           demandTag: '',
         ),
       );
@@ -213,14 +214,41 @@ class ResultCalculator {
     return matches;
   }
 
-  /// Ordena por afinidad y desempata con sentido: primero la congruencia
-  /// Holland con el perfil del estudiante, luego el ajuste de su vector
-  /// RIASEC, y solo al final el nombre para que sea determinista.
+  /// Índice C de Brown & Gore (1994) para códigos de tres letras: compara
+  /// posición por posición (pesos 3-2-1) con cercanía hexagonal
+  /// (idéntica = 3, adyacente = 2, a dos pasos = 1, opuesta = 0).
+  /// Rango 0–18; 18 es congruencia perfecta. Es un índice publicado y
+  /// evaluado en la literatura (J. of Vocational Behavior, 1994), a
+  /// diferencia de la congruencia propia que solo se usa hoy dentro de
+  /// la afinidad. Aquí se usa solo como desempate.
+  static double hollandCIndex(
+    List<String> userCode,
+    List<String> careerCode,
+  ) {
+    const positionWeights = [3.0, 2.0, 1.0];
+    final pairs = userCode.length < careerCode.length
+        ? userCode.length
+        : careerCode.length;
+    var total = 0.0;
+    for (var i = 0; i < pairs && i < 3; i++) {
+      final distance = _hexagonDistance(userCode[i], careerCode[i]);
+      total += positionWeights[i] * (3 - distance);
+    }
+    return total;
+  }
+
+  /// Ordena por afinidad mostrada (una décima) y desempata con criterio
+  /// publicado: índice C de Brown & Gore, luego congruencia propia,
+  /// ajuste del vector y nombre solo como último recurso determinista.
+  /// Agrupar por décima garantiza que el orden nunca contradiga lo que
+  /// se lee en pantalla.
   static void sortMatches(List<CareerMatch> matches) {
     matches.sort((first, second) {
-      final byAffinity =
-          second.affinityPercentage.compareTo(first.affinityPercentage);
-      if (byAffinity != 0) return byAffinity;
+      final byBucket = ((second.affinityPercentage * 10).round())
+          .compareTo((first.affinityPercentage * 10).round());
+      if (byBucket != 0) return byBucket;
+      final byCIndex = second.cIndex.compareTo(first.cIndex);
+      if (byCIndex != 0) return byCIndex;
       final byCongruence =
           second.hollandCongruence.compareTo(first.hollandCongruence);
       if (byCongruence != 0) return byCongruence;

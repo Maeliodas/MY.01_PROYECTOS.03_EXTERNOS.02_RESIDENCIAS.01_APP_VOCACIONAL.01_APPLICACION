@@ -96,9 +96,9 @@ class ResultUnlockedPage extends ConsumerWidget {
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
                               Text(
-                                  '${result.topCareer.affinityPercentage.round()}%',
+                                  '${result.topCareer.affinityPercentage.toStringAsFixed(1)}%',
                                   style: const TextStyle(
-                                      fontSize: 26,
+                                      fontSize: 21,
                                       fontWeight: FontWeight.w700,
                                       color: AppColors.secondary)),
                               const Text('MATCH',

@@ -81,6 +81,7 @@ List<CareerMatch> _decodeRanking(dynamic raw) {
               // Rankings guardados antes de esta versión no los traen: 0.
               profileScore: _readDouble(item['profile']),
               hollandCongruence: _readDouble(item['congruence']),
+              cIndex: _readDouble(item['cIndex']),
               demandTag: item['demand_tag']?.toString() ?? '',
             ))
         .where((item) => item.careerId.isNotEmpty)

@@ -9,6 +9,10 @@ class CareerMatch {
   final double profileScore;
   final double hollandCongruence;
 
+  /// Índice C de Brown & Gore (1994), rango 0–18: primer criterio de
+  /// desempate cuando la afinidad mostrada (una décima) empata.
+  final double cIndex;
+
   final String demandTag;
 
   CareerMatch({
@@ -17,6 +21,7 @@ class CareerMatch {
     required this.affinityPercentage,
     this.profileScore = 0,
     this.hollandCongruence = 0,
+    this.cIndex = 0,
     required this.demandTag,
   });
 }

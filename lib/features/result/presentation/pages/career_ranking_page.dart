@@ -154,7 +154,8 @@ class CareerRankingPage extends ConsumerWidget {
                                       height: 1.15,
                                       fontWeight: FontWeight.w700))),
                           const SizedBox(width: 12),
-                          Text('${career.affinityPercentage.round()}%',
+                          Text(
+                              '${career.affinityPercentage.toStringAsFixed(1)}%',
                               style: TextStyle(
                                   fontSize: top ? 24 : 20,
                                   fontWeight: FontWeight.w700,

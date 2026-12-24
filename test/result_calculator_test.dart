@@ -122,6 +122,7 @@ void main() {
       required double affinity,
       double congruence = 0,
       double profile = 0,
+      double cIndex = 0,
     }) =>
         CareerMatch(
           careerId: name,
@@ -129,6 +130,7 @@ void main() {
           affinityPercentage: affinity,
           hollandCongruence: congruence,
           profileScore: profile,
+          cIndex: cIndex,
           demandTag: '',
         );
 
@@ -166,6 +168,35 @@ void main() {
       ];
       ResultCalculator.sortMatches(matches);
       expect(matches.map((m) => m.name).toList(), ['zzz', 'aaa']);
+    });
+
+    test('misma décima mostrada: manda el índice C, no la centésima', () {
+      final matches = [
+        match(name: 'aaa', affinity: 54.24, congruence: 99, cIndex: 15),
+        match(name: 'zzz', affinity: 54.21, congruence: 0, cIndex: 18),
+      ];
+      ResultCalculator.sortMatches(matches);
+      expect(matches.map((m) => m.name).toList(), ['zzz', 'aaa']);
+    });
+
+    test('décima distinta: manda la décima aunque el C sea menor', () {
+      final matches = [
+        match(name: 'aaa', affinity: 54.24, cIndex: 18),
+        match(name: 'zzz', affinity: 54.26, cIndex: 0),
+      ];
+      ResultCalculator.sortMatches(matches);
+      expect(matches.map((m) => m.name).toList(), ['zzz', 'aaa']);
+    });
+
+    test('hollandCIndex: idéntico 18, un intercambio 15, opuesto 0', () {
+      expect(
+          ResultCalculator.hollandCIndex(['I', 'C', 'R'], ['I', 'C', 'R']), 18);
+      expect(
+          ResultCalculator.hollandCIndex(['I', 'C', 'R'], ['I', 'R', 'C']), 15);
+      expect(
+          ResultCalculator.hollandCIndex(['R', 'I', 'A'], ['S', 'E', 'C']), 0);
+      expect(
+          ResultCalculator.hollandCIndex(['R', 'I', 'A'], ['I', 'A', 'R']), 11);
     });
 
     test('isLowDifferentiation: rango chico sí, rango amplio no', () {
@@ -209,6 +240,7 @@ void main() {
       ]);
       expect(matches.single.profileScore, inInclusiveRange(0, 100));
       expect(matches.single.hollandCongruence, inInclusiveRange(0, 100));
+      expect(matches.single.cIndex, inInclusiveRange(0, 18));
     });
   });
 }
