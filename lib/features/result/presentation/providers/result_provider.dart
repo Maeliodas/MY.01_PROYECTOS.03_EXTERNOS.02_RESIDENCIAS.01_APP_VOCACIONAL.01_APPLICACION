@@ -13,10 +13,15 @@ class ResultData {
   final CareerMatch topCareer;
   final List<CareerMatch> ranking;
 
+  /// Verdadero si las 6 dimensiones quedaron casi iguales: el orden del
+  /// ranking es referencial y la UI debe avisarlo.
+  final bool lowDifferentiation;
+
   const ResultData({
     required this.riasec,
     required this.topCareer,
     required this.ranking,
+    this.lowDifferentiation = false,
   });
 
   List<CareerMatch> get topThree => ranking.take(3).toList();
@@ -54,7 +59,12 @@ final latestResultProvider = FutureProvider<ResultData?>((ref) async {
         );
 
   if (ranking.isEmpty) return null;
-  return ResultData(riasec: riasec, topCareer: ranking.first, ranking: ranking);
+  return ResultData(
+    riasec: riasec,
+    topCareer: ranking.first,
+    ranking: ranking,
+    lowDifferentiation: ResultCalculator.isLowDifferentiation(riasec),
+  );
 });
 
 List<CareerMatch> _decodeRanking(dynamic raw) {

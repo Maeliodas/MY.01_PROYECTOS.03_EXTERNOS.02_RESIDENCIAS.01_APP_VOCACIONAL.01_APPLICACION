@@ -117,6 +117,30 @@ class ResultCalculator {
     );
   }
 
+  /// Rango máximo (escala 0–50) entre la dimensión mayor y la menor para
+  /// considerar el perfil «poco diferenciado»: todas las dimensiones casi
+  /// iguales (respuestas al azar o sin mover el slider) no sustentan un
+  /// primer lugar.
+  static const double lowDifferentiationRange = 5.0;
+
+  static bool isLowDifferentiation(RiasecResult result) {
+    final scores = <double>[
+      result.scoreR,
+      result.scoreI,
+      result.scoreA,
+      result.scoreS,
+      result.scoreE,
+      result.scoreC,
+    ];
+    var minScore = scores.first;
+    var maxScore = scores.first;
+    for (final score in scores) {
+      if (score < minScore) minScore = score;
+      if (score > maxScore) maxScore = score;
+    }
+    return maxScore - minScore <= lowDifferentiationRange;
+  }
+
   /// Genera el ranking completo de carreras.
   ///
   /// Cada carrera contiene uno o más códigos Holland.

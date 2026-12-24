@@ -1,4 +1,4 @@
-# App Vocacional ITTUX — Arquitectura · 1.4.0-9 (actual)
+# App Vocacional ITTUX — Arquitectura · 1.5.0-1 (actual)
 
 Esquema `X.Y.Z-R`: +1 a revisión (R) por modificación pequeña; rediseño de módulo suma a subcambios menores (Z) y a R.
 Versión **1**, semigrande **3**, menores **3**, revisión **11**. Detalle vivo en [`CAMBIOS.md`](../../CAMBIOS.md).

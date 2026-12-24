@@ -4,7 +4,24 @@
 > no se crean archivos nuevos por subversión. El `README.md` principal solo
 > resume los cambios principales de la versión actual.
 
-## 1.4.0-9 (actual)
+## 1.5.0-1 (actual)
+
+Versión **1**, sub modificación semigrande **5**, subcambios menores **0**, revisión **1**.
+Cambio mediano de validez de respuesta: el slider ya no trae respuesta implícita y los perfiles planos se avisan como poco diferenciados (el desempate documentado del punto 3 queda pendiente de decisión: ver la nota al final de esta sección).
+
+### Cambios
+- Sin respuesta fantasma en el slider y aviso de perfil poco diferenciado (detalle en la sección 1.4.0-9, que se incorpora a esta revisión).
+- Esta revisión incluye también el estado de la sugerencia de escuela, la procedencia persistida y el catálogo inicial v9 de la 1.4.0-9, ya commiteados; se documentan en su sección (abajo) sin cambio de contenido.
+
+### Pendiente documentado (punto 3, sin aplicar aún)
+- Desempate cuando la afinidad mostrada empata entre 2–3 carreras: hoy manda la afinidad exacta y solo empatan valores idénticos. La literatura de congruencia Holland ofrece índices publicados y evaluados —índice C de Brown & Gore (1994, «An Evaluation of Interest Congruence Indices», J. Vocational Behavior, DOI 10.1006/jvbe.1994.1038), que en ese estudio fue uno de los mejor comportados en distribución y propiedades de medición, y el índice M de Iachan (1990, DOI 10.1016/0001-8791(90)90025-W), basado en distancias hexagonales— frente a la congruencia propia actual (máx. por dimensión con pesos 1.0/0.85/0.70). Propuesta para decidir: reemplazar la congruencia propia por el índice C como componente de desempate, validando con perfiles de prueba antes de tocar la afinidad principal.
+
+### Verificación
+- `flutter analyze` sin issues y suite completa en verde (47/47).
+
+---
+
+## 1.4.0-9 (anterior)
 
 Versión **1**, sub modificación semigrande **4**, subcambios menores **0**, revisión **9**.
 La app consulta el estado de la escuela sugerida antes de enviar una evaluación: una sugerencia rechazada deja de reenviarse, una aprobada se enlaza como escuela real y una pendiente se sigue enviando. También se enlaza sola al sincronizar el catálogo si la escuela ya llegó.
@@ -52,6 +69,11 @@ La app consulta el estado de la escuela sugerida antes de enviar una evaluación
 Versión **1**, sub modificación semigrande **4**, subcambios menores **0**, revisión **8**.
 Se elimina el chip duplicado al agregar una variante a una lengua o idioma que ya existe en el catálogo: la selección del catálogo ya muestra «Nombre · Variante», así que la vía «Agregar mi variante» ya no registra además un chip de personalización. Se vio en el video de prueba con «Japonés · Hsisis» apareciendo dos veces (chip de catálogo marcado + chip personalizado). Aplica igual a lenguas originarias e idiomas porque comparten el mismo flujo.
 El selector de variantes muestra siempre «Sin variante» con el mismo diseño aprobado (icono + «Si tu lengua o idioma no tiene variante»): las variantes quedan como filas planas y la fila base ya no se mezcla con ellas. Antes esto dependía de si el catálogo traía o no la fila base (en el video, Akateko salía con icono y Portugués como fila plana). Si la base existe se elige esa; si no, la opción sintética.
+
+### Slider sin respuesta fantasma y aviso de perfil poco diferenciado
+- `test_page.dart`: el slider ya no trae respuesta implícita. «Continuar» queda deshabilitado hasta que el aspirante mueve el control (o la pregunta ya trae respuesta guardada al reanudar); el círculo central muestra `–` en vez de un `5` falso. Así, dejar todo en el centro ya no se puede confundir con responder 5 en todo.
+- `result_calculator.dart` + `result_provider.dart`: nueva guarda `isLowDifferentiation` (rango entre la dimensión mayor y la menor ≤ 5 en escala 0–50, constante `lowDifferentiationRange`). Las páginas de resultado (top 3 y desbloqueo) muestran el aviso «Perfil poco diferenciado… el orden es referencial» cuando aplica, sin cambiar el ranking ni el envío.
+- Comparación con la iteración anterior (Aevum Iter, probada con estudiantes de carreras avanzadas en Innovatec): su `result_calculator.dart` es idéntico al actual en fórmula (promedio ponderado 72% + congruencia hexagonal 28%) y también arrancaba el slider en 5; la diferencia de precisión observada allá venía de sus datos (otros pesos), no de otra fórmula.
 
 ### Procedencia persistida en el perfil (estado/municipio que llegaban nulos al panel)
 - Causa: `user_profile` no tenía columnas `state_id`/`municipality_id` y `UserProfile.toMap()` nunca las escribía; al releer el perfil la app las re-derivaba de la escuela o de la sugerencia pendiente, y si eso no resolvía, el envío salía con estado/municipio nulos (el panel guarda tal cual lo que recibe, así que el segundo test podía llegar vacío aunque el primero no).

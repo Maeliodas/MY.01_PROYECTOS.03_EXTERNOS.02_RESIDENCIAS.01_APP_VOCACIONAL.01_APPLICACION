@@ -1,6 +1,7 @@
 import 'package:app_vocacional/core/constants/riasec_constants.dart';
 import 'package:app_vocacional/features/catalog/domain/models/catalog_models.dart';
 import 'package:app_vocacional/features/result/domain/models/career_match.dart';
+import 'package:app_vocacional/features/result/domain/models/riasec_result.dart';
 import 'package:app_vocacional/features/result/domain/services/result_calculator.dart';
 import 'package:app_vocacional/features/test/domain/models/question.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -165,6 +166,32 @@ void main() {
       ];
       ResultCalculator.sortMatches(matches);
       expect(matches.map((m) => m.name).toList(), ['zzz', 'aaa']);
+    });
+
+    test('isLowDifferentiation: rango chico sí, rango amplio no', () {
+      RiasecResult scores(
+              double r, double i, double a, double s, double e, double c) =>
+          RiasecResult(
+            scoreR: r,
+            scoreI: i,
+            scoreA: a,
+            scoreS: s,
+            scoreE: e,
+            scoreC: c,
+            hollandCode: 'RIA',
+          );
+      expect(
+          ResultCalculator.isLowDifferentiation(scores(25, 25, 25, 25, 25, 25)),
+          isTrue);
+      expect(
+          ResultCalculator.isLowDifferentiation(scores(30, 25, 28, 26, 27, 25)),
+          isTrue);
+      expect(
+          ResultCalculator.isLowDifferentiation(scores(31, 25, 28, 26, 27, 25)),
+          isFalse);
+      expect(
+          ResultCalculator.isLowDifferentiation(scores(50, 10, 10, 10, 10, 10)),
+          isFalse);
     });
 
     test('el ranking calculado llena los componentes de afinidad', () {
