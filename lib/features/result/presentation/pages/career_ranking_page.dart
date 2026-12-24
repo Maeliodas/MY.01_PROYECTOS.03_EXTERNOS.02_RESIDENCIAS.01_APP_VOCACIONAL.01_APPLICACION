@@ -66,6 +66,42 @@ class CareerRankingPage extends ConsumerWidget {
                         ? AppColors.textSecondaryDark
                         : AppColors.textSecondary),
               ),
+              if (result.lowDifferentiation) ...[
+                const SizedBox(height: 14),
+                Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: dark
+                        ? AppColors.primaryOnDarkContainer
+                        : AppColors.secondaryLight,
+                    borderRadius: BorderRadius.circular(AppMetrics.radiusMd),
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(
+                        Icons.info_outline_rounded,
+                        size: 20,
+                        color:
+                            dark ? AppColors.primaryOnDark : AppColors.primary,
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          'Perfil poco diferenciado: tus intereses se reparten de forma muy pareja, así que el orden es referencial. Responde pensando en lo que más y menos te gusta para distinguir mejor tus opciones.',
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            height: 1.4,
+                            color: dark
+                                ? AppColors.textSecondaryDark
+                                : AppColors.textSecondary,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
               const SizedBox(height: 24),
               ...List.generate(topThree.length, (i) {
                 final career = topThree[i];
@@ -118,7 +154,8 @@ class CareerRankingPage extends ConsumerWidget {
                                       height: 1.15,
                                       fontWeight: FontWeight.w700))),
                           const SizedBox(width: 12),
-                          Text('${career.affinityPercentage.round()}%',
+                          Text(
+                              '${career.affinityPercentage.toStringAsFixed(1)}%',
                               style: TextStyle(
                                   fontSize: top ? 24 : 20,
                                   fontWeight: FontWeight.w700,

@@ -13,10 +13,15 @@ class ResultData {
   final CareerMatch topCareer;
   final List<CareerMatch> ranking;
 
+  /// Verdadero si las 6 dimensiones quedaron casi iguales: el orden del
+  /// ranking es referencial y la UI debe avisarlo.
+  final bool lowDifferentiation;
+
   const ResultData({
     required this.riasec,
     required this.topCareer,
     required this.ranking,
+    this.lowDifferentiation = false,
   });
 
   List<CareerMatch> get topThree => ranking.take(3).toList();
@@ -54,7 +59,12 @@ final latestResultProvider = FutureProvider<ResultData?>((ref) async {
         );
 
   if (ranking.isEmpty) return null;
-  return ResultData(riasec: riasec, topCareer: ranking.first, ranking: ranking);
+  return ResultData(
+    riasec: riasec,
+    topCareer: ranking.first,
+    ranking: ranking,
+    lowDifferentiation: ResultCalculator.isLowDifferentiation(riasec),
+  );
 });
 
 List<CareerMatch> _decodeRanking(dynamic raw) {
@@ -68,6 +78,10 @@ List<CareerMatch> _decodeRanking(dynamic raw) {
               careerId: item['career_id']?.toString() ?? '',
               name: item['name']?.toString() ?? 'Carrera',
               affinityPercentage: _readDouble(item['affinity']),
+              // Rankings guardados antes de esta versión no los traen: 0.
+              profileScore: _readDouble(item['profile']),
+              hollandCongruence: _readDouble(item['congruence']),
+              cIndex: _readDouble(item['cIndex']),
               demandTag: item['demand_tag']?.toString() ?? '',
             ))
         .where((item) => item.careerId.isNotEmpty)

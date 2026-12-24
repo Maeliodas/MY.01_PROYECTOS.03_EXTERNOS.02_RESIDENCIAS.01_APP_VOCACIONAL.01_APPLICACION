@@ -82,6 +82,46 @@ class DashboardApi {
     }
   }
 
+  /// Estado de una sugerencia en el panel:
+  /// `{status: pending|rejected|approved, suggestion_id, school_id?}` o
+  /// `{status: null}` si nunca se sugirió. Devuelve null si no hay red o el
+  /// panel no expone el endpoint (paneles viejos): en ese caso no se debe
+  /// limpiar nada local, se reintenta en el siguiente envío.
+  Future<Map<String, dynamic>?> fetchSuggestionStatus({
+    required String kind,
+    required String name,
+    String? variant,
+    String? municipalityId,
+    String? stateId,
+  }) async {
+    try {
+      final uri =
+          Uri.parse('${AppConstants.apiBaseUrl}/suggestion-status').replace(
+        queryParameters: {
+          'kind': kind,
+          'name': name,
+          if (variant != null && variant.isNotEmpty) 'variant': variant,
+          if (municipalityId != null && municipalityId.isNotEmpty)
+            'municipality_id': municipalityId,
+          if (stateId != null && stateId.isNotEmpty) 'state_id': stateId,
+        },
+      );
+      final response = await _client
+          .get(uri, headers: _headers)
+          .timeout(const Duration(seconds: 8));
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        debugPrint(
+            'DashboardApi.fetchSuggestionStatus: HTTP ${response.statusCode}');
+        return null;
+      }
+      final decoded = jsonDecode(response.body);
+      return decoded is Map ? Map<String, dynamic>.from(decoded) : null;
+    } catch (error) {
+      debugPrint('DashboardApi.fetchSuggestionStatus: $error');
+      return null;
+    }
+  }
+
   Future<bool> sendCatalogSuggestion({
     required String kind,
     required String name,

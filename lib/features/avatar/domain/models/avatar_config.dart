@@ -1,22 +1,19 @@
 import 'dart:convert';
 
+/// Avatar del aspirante: solo lo que la app realmente usa y muestra.
+///
+/// La personalización por piezas (peinado, ropa, accesorio, tono de piel…)
+/// se retiró junto con su editor: nadie la leía ni la pintaba, y solo
+/// engordaba el JSON guardado en `user_profile.avatar_config_json`. Los
+/// perfiles con JSON viejo siguen cargando porque [fromMap] ignora las
+/// llaves desconocidas, y al siguiente guardado quedan normalizados.
 class AvatarConfig {
   final String baseAvatarId;
   final String avatarPath;
-  final String hairStyle;
-  final String hairColor;
-  final String outfit;
-  final String accessory;
-  final String skinTone;
 
   const AvatarConfig({
     required this.baseAvatarId,
     required this.avatarPath,
-    this.hairStyle = 'default',
-    this.hairColor = 'black',
-    this.outfit = 'student',
-    this.accessory = 'none',
-    this.skinTone = 'medium',
   });
 
   factory AvatarConfig.initial() {
@@ -29,20 +26,10 @@ class AvatarConfig {
   AvatarConfig copyWith({
     String? baseAvatarId,
     String? avatarPath,
-    String? hairStyle,
-    String? hairColor,
-    String? outfit,
-    String? accessory,
-    String? skinTone,
   }) {
     return AvatarConfig(
       baseAvatarId: baseAvatarId ?? this.baseAvatarId,
       avatarPath: avatarPath ?? this.avatarPath,
-      hairStyle: hairStyle ?? this.hairStyle,
-      hairColor: hairColor ?? this.hairColor,
-      outfit: outfit ?? this.outfit,
-      accessory: accessory ?? this.accessory,
-      skinTone: skinTone ?? this.skinTone,
     );
   }
 
@@ -51,23 +38,14 @@ class AvatarConfig {
     return {
       'baseAvatarId': baseAvatarId,
       'avatarPath': avatarPath,
-      'hairStyle': hairStyle,
-      'hairColor': hairColor,
-      'outfit': outfit,
-      'accessory': accessory,
-      'skinTone': skinTone,
     };
   }
 
   factory AvatarConfig.fromMap(Map<String, dynamic> map) {
     return AvatarConfig(
       baseAvatarId: map['baseAvatarId'] as String? ?? 'avatar_01',
-      avatarPath: map['avatarPath'] as String? ?? 'assets/avatars/avatar_01.png',
-      hairStyle: map['hairStyle'] as String? ?? 'default',
-      hairColor: map['hairColor'] as String? ?? 'black',
-      outfit: map['outfit'] as String? ?? 'student',
-      accessory: map['accessory'] as String? ?? 'none',
-      skinTone: map['skinTone'] as String? ?? 'medium',
+      avatarPath:
+          map['avatarPath'] as String? ?? 'assets/avatars/avatar_01.png',
     );
   }
 

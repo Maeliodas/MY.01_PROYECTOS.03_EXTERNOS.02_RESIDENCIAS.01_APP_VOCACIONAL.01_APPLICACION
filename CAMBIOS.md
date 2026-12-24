@@ -4,7 +4,137 @@
 > no se crean archivos nuevos por subversión. El `README.md` principal solo
 > resume los cambios principales de la versión actual.
 
-## 1.4.0-5 (actual)
+## 1.5.0-2 (actual)
+
+Versión **1**, sub modificación semigrande **5**, subcambios menores **0**, revisión **2**.
+Desempate del ranking con el índice C de Brown & Gore (1994) dentro de la décima mostrada, y afinidad con un decimal en pantalla. La afinidad principal no cambia.
+
+### Cambios
+- `result_calculator.dart`: nuevo `hollandCIndex` (comparación posición por posición pesada 3-2-1 con cercanía hexagonal 3/2/1/0, rango 0–18; índice publicado y evaluado en la literatura, J. of Vocational Behavior, DOI 10.1006/jvbe.1994.1038). `CareerMatch` conserva `cIndex` (también en el ranking guardado y al decodificar historiales).
+- `sortMatches`: ordena primero por **cubo de décima** de afinidad (lo que se lee igual en pantalla se trata como empate) y desempata por índice C desc, congruencia propia desc, ajuste del vector desc y nombre asc solo como último recurso. Ya no decide una centésima invisible.
+- Pantallas con un decimal (`toStringAsFixed(1)`): ranking, círculo MATCH, detalle de carrera e historial. La afinidad guardada y enviada no cambia.
+
+### Fase 2 (pendiente, resumen de propuesta documentada)
+- Validar pesos y congruencia contra métodos documentados antes de tocar la afinidad principal: comparar el índice C como componente completo (escalado 0–100) contra la congruencia propia actual con perfiles de prueba, tomar como referencia de calibración los pesos que en Aevum Iter rindieron bien con estudiantes de carreras avanzadas (su fórmula era la misma; lo que difería eran los datos), y solo entonces decidir si se reemplaza el 28% o se recalibra algún peso en el panel.
+
+### Verificación
+- `flutter analyze` sin issues y suite completa en verde (50/50), con pruebas del índice C (idéntico 18, intercambio 15, opuesto 0) y del desempate por décima.
+
+---
+
+## 1.5.0-1 (anterior)
+
+Versión **1**, sub modificación semigrande **5**, subcambios menores **0**, revisión **1**.
+Cambio mediano de validez de respuesta: el slider ya no trae respuesta implícita y los perfiles planos se avisan como poco diferenciados (el desempate documentado del punto 3 queda pendiente de decisión: ver la nota al final de esta sección).
+
+### Cambios
+- Sin respuesta fantasma en el slider y aviso de perfil poco diferenciado (detalle en la sección 1.4.0-9, que se incorpora a esta revisión).
+- Esta revisión incluye también el estado de la sugerencia de escuela, la procedencia persistida y el catálogo inicial v9 de la 1.4.0-9, ya commiteados; se documentan en su sección (abajo) sin cambio de contenido.
+
+### Pendiente documentado (punto 3, sin aplicar aún)
+- Desempate cuando la afinidad mostrada empata entre 2–3 carreras: hoy manda la afinidad exacta y solo empatan valores idénticos. La literatura de congruencia Holland ofrece índices publicados y evaluados —índice C de Brown & Gore (1994, «An Evaluation of Interest Congruence Indices», J. Vocational Behavior, DOI 10.1006/jvbe.1994.1038), que en ese estudio fue uno de los mejor comportados en distribución y propiedades de medición, y el índice M de Iachan (1990, DOI 10.1016/0001-8791(90)90025-W), basado en distancias hexagonales— frente a la congruencia propia actual (máx. por dimensión con pesos 1.0/0.85/0.70). Propuesta para decidir: reemplazar la congruencia propia por el índice C como componente de desempate, validando con perfiles de prueba antes de tocar la afinidad principal.
+- **Resuelto en la revisión 2 de esta línea (1.5.0-2)**: el índice C entra solo como desempate dentro de la décima mostrada; la afinidad principal no cambió. Queda pendiente la fase 2 ahí descrita.
+
+### Verificación
+- `flutter analyze` sin issues y suite completa en verde (47/47).
+
+---
+
+## 1.4.0-9 (anterior)
+
+Versión **1**, sub modificación semigrande **4**, subcambios menores **0**, revisión **9**.
+La app consulta el estado de la escuela sugerida antes de enviar una evaluación: una sugerencia rechazada deja de reenviarse, una aprobada se enlaza como escuela real y una pendiente se sigue enviando. También se enlaza sola al sincronizar el catálogo si la escuela ya llegó.
+
+### Estado de la sugerencia de escuela
+- `dashboard_api.dart`: nuevo `fetchSuggestionStatus` → `GET /api/suggestion-status` con `kind`, `name`, `municipality_id`, `state_id` y `variant` opcionales. Devuelve `{status, suggestion_id, school_id?}` o null si no hay red o el panel no expone el endpoint (paneles viejos); en ese caso no se limpia nada local.
+- `sync_service.dart` (`_resolvePendingSchool`, antes de armar `pending_school`):
+  - `rejected` → **no** se envía `pending_school`, pero el nombre escrito se conserva en el perfil para que el estudiante siga viendo su escuela (antes se borraba y el perfil mostraba «No especificada»).
+  - `approved` con `school_id` → se envía `school_id` (y el nombre sugerido como `school` mientras el catálogo local no lo tenga) y se limpia el pendiente.
+  - `pending` o sin estado → se envía `pending_school` con nombre y municipio del perfil, como hoy.
+  - Si la consulta falla por red no se limpia nada: se reintenta en el siguiente envío.
+- Si la escuela pendiente ya existe en el catálogo local (mismo municipio, sin distinguir mayúsculas), se enlaza directo sin consultar el panel.
+- `catalog_sync_service.dart`: tras aplicar el snapshot se intenta enlazar la escuela pendiente al catálogo y limpiar el pendiente.
+- Cola de sugerencias sin reenvíos: se reutiliza la fila existente en vez de duplicarla (el `UNIQUE` antiguo ya no existe) y se marca `sent_at` al entregarse; el vaciado de cola solo manda lo nunca enviado (las escuelas se conservan por la FK del perfil, las demás se borran). La tabla gana `sent_at` en la misma migración aditiva del asset.
+- Alineado al panel (revisado en solo lectura, 1.4.0-2): `normalizeGender` acepta exactamente `Masculino`/`Femenino`/`Otro` (la app ya envía eso) y `/api/evaluations` reutiliza la sugerencia pendiente enlazando al alumno sin duplicarla, por eso `pending_school` se sigue enviando mientras esté pendiente (cada registro queda enlazado; el panel ya evita repetirla).
+- Lo aprendido se persiste en el perfil con **migración aditiva** del asset (versión 8): `user_profile` gana `pending_school_name` y `pending_school_status` con `ALTER TABLE` (sin recrear la tabla); `_assetDbVersion` sube a 8 y el salvamento existente conserva los datos del usuario al actualizar. Así, una sugerencia rechazada tampoco se reenvía cuando el siguiente envío ocurre sin red.
+- `suggestSchool()` sigue devolviendo el id local de la cola: el endpoint trabaja por nombre+municipio, así que no se guarda el id del servidor.
+
+### Criterios de aceptación cubiertos
+- Rechazada: el siguiente test no incluye `pending_school` (con o sin red).
+- Aprobada: el test envía `school_id` y el panel muestra la escuela real.
+- Pendiente: se sigue enviando y los registros nuevos quedan enlazados.
+- Reiniciar el test conserva `state_id`/`municipality_id` (persistidos desde la revisión 8).
+
+### Catálogo inicial actualizado desde el panel (versión de datos 15)
+- `assets/database/app_vocacional_catalog.db`: `career_riasec_weights` reemplazados por los 66 pesos recalibrados del panel (verificados uno a uno contra `GET /api/catalogs`), `questions.related_career_id` queda todo en NULL como en el panel, y se eliminan 2 municipios que el panel ya no tiene (`20-209`, `20-319`, sin escuelas que los referencien). Se conservan a propósito la escuela de prueba y la lengua inactiva «c» del panel: no se siembran datos basura (deben limpiarse en el panel).
+- `_assetDbVersion` sube de 8 a **9**: los dispositivos instalados reemplazan el catálogo empaquetado y `DbSalvage` conserva perfil, resultados y colas. Una instalación nueva sin red ya calcula con los pesos nuevos; con red converge al snapshot del panel en el primer arranque (`server_catalog_version` del asset sigue en 1 a propósito).
+- Verificado con la fórmula de la app sobre el asset actualizado: un perfil I+C deja Informática/Sistemas por delante de Bioquímica (antes ganaba Bioquímica).
+
+### Desempate del ranking con sentido
+- `career_match.dart`: `CareerMatch` conserva ahora `profileScore` y `hollandCongruence` (0 por defecto para rankings antiguos guardados sin ellos).
+- `result_calculator.dart`: `_calculateAffinity` devuelve la afinidad y sus dos componentes; nuevo `sortMatches` ordena por afinidad desc y desempata por congruencia Holland desc, ajuste del vector desc y nombre asc solo como último recurso (ya no es alfabético lo primero). El ranking guardado incluye `profile` y `congruence` para futuros historiales.
+- `result_provider.dart`: al decodificar rankings guardados lee los componentes si existen (los viejos quedan en 0).
+
+### Pruebas
+- Suite de 36 a **46 pruebas**: estado rechazado/aprobado/pendiente/sin red en `SyncService`, rechazo persistido sin red, captura del payload encolado, y desempates del ranking (congruencia antes que alfabético, perfil, nombre como último recurso, afinidad manda, componentes llenados). `flutter analyze` sin issues.
+
+### Repositorio
+- `.gitignore`: la carpeta `/test/` ya no se versiona (las pruebas quedan solo locales). Las pruebas ya comprometidas en el historial se retiran con `git rm -r --cached test` cuando se haga el siguiente commit.
+
+---
+
+## 1.4.0-8 (anterior)
+
+Versión **1**, sub modificación semigrande **4**, subcambios menores **0**, revisión **8**.
+Se elimina el chip duplicado al agregar una variante a una lengua o idioma que ya existe en el catálogo: la selección del catálogo ya muestra «Nombre · Variante», así que la vía «Agregar mi variante» ya no registra además un chip de personalización. Se vio en el video de prueba con «Japonés · Hsisis» apareciendo dos veces (chip de catálogo marcado + chip personalizado). Aplica igual a lenguas originarias e idiomas porque comparten el mismo flujo.
+El selector de variantes muestra siempre «Sin variante» con el mismo diseño aprobado (icono + «Si tu lengua o idioma no tiene variante»): las variantes quedan como filas planas y la fila base ya no se mezcla con ellas. Antes esto dependía de si el catálogo traía o no la fila base (en el video, Akateko salía con icono y Portugués como fila plana). Si la base existe se elige esa; si no, la opción sintética.
+
+### Slider sin respuesta fantasma y aviso de perfil poco diferenciado
+- `test_page.dart`: el slider ya no trae respuesta implícita. «Continuar» queda deshabilitado hasta que el aspirante mueve el control (o la pregunta ya trae respuesta guardada al reanudar); el círculo central muestra `–` en vez de un `5` falso. Así, dejar todo en el centro ya no se puede confundir con responder 5 en todo.
+- `result_calculator.dart` + `result_provider.dart`: nueva guarda `isLowDifferentiation` (rango entre la dimensión mayor y la menor ≤ 5 en escala 0–50, constante `lowDifferentiationRange`). Las páginas de resultado (top 3 y desbloqueo) muestran el aviso «Perfil poco diferenciado… el orden es referencial» cuando aplica, sin cambiar el ranking ni el envío.
+- Comparación con la iteración anterior (Aevum Iter, probada con estudiantes de carreras avanzadas en Innovatec): su `result_calculator.dart` es idéntico al actual en fórmula (promedio ponderado 72% + congruencia hexagonal 28%) y también arrancaba el slider en 5; la diferencia de precisión observada allá venía de sus datos (otros pesos), no de otra fórmula.
+
+### Procedencia persistida en el perfil (estado/municipio que llegaban nulos al panel)
+- Causa: `user_profile` no tenía columnas `state_id`/`municipality_id` y `UserProfile.toMap()` nunca las escribía; al releer el perfil la app las re-derivaba de la escuela o de la sugerencia pendiente, y si eso no resolvía, el envío salía con estado/municipio nulos (el panel guarda tal cual lo que recibe, así que el segundo test podía llegar vacío aunque el primero no).
+- Arreglo: el asset (versión 7) agrega `state_id` y `municipality_id` a `user_profile`, y `toMap()` las persiste. Al leerlas, `getProfile` las usa de entrada y sigue resolviendo nombres/escuela igual. Los perfiles guardados antes se rellenan como siempre desde escuela/sugerencia y quedan persistidos en el siguiente guardado.
+- Diagnóstico: `SyncService` imprime en consola (solo ids y banderas, sin nombres) si la procedencia llegara incompleta justo antes de encolar el envío, para confirmarlo en la próxima corrida.
+- Con esto se cumple el criterio: tras reiniciar el test, el segundo POST lleva el mismo `state_id`/`municipality_id` que el primero, y `pending_school.municipality_id` sale del perfil aunque la fila de la sugerencia ya no exista.
+
+### Verificación
+- `flutter analyze` sin issues y suite completa en verde (36/36), con pruebas de persistencia de la procedencia.
+
+---
+
+## 1.4.0-7 (anterior)
+
+Versión **1**, sub modificación semigrande **4**, subcambios menores **0**, revisión **7**.
+El selector de variantes nunca se queda sin «Sin variante» y las selecciones que desaparecen del catálogo ya no se pierden en silencio al guardar.
+
+### Cambios
+- `school_data_page.dart` (`_pickLanguageVariant`): «Sin variante» siempre se ofrece. Si el catálogo trae la fila base se elige esa; si no (p. ej. fue dada de baja en el panel), aparece como opción sintética que guarda la lengua sin variante en el perfil, sin volver a sugerirla al panel (evita ciclos de alta/baja).
+- `school_data_page.dart` (selección fantasma): se conserva el nombre por id (`selectedLanguageNamesById`). Si una fila elegida deja de llegar tras una sincronización, el chip sigue marcado (con su variante guardada), el renglón «Agregar mi variante» sigue disponible y al guardar el perfil no se descarta: se registra como entrada del usuario sin FK al catálogo. Deseleccionar o editar limpia también esos ids.
+- Verificación del panel (otra sesión, versión 1.3.12-6): el panel NO desactiva la fila base al crear variantes; el snapshot devuelve base + variantes activas. Este cambio de la app cubre igualmente catálogos viejos o filas dadas de baja a mano.
+
+### Verificación
+- `flutter analyze` sin issues y suite completa en verde (34/34).
+
+---
+
+## 1.4.0-6 (anterior)
+
+Versión **1**, sub modificación semigrande **4**, subcambios menores **0**, revisión **6**.
+Diálogo de variante con dos acciones en horizontal (`Cancelar` / `Guardar`) y avatar sin datos muertos: el JSON del perfil guarda solo lo que la app muestra.
+
+### Cambios
+- `school_data_page.dart` (`_askCustomVariant`): se retira la acción «Sin variante»; sobraban tres acciones y el `OverflowBar` del `AlertDialog` las apilaba en vertical. «Guardar» con el campo vacío produce exactamente lo mismo que «Sin variante» (variante null), y el texto de ayuda ya indica dejar vacío si no aplica. Con dos acciones caben en horizontal incluso con letra moderadamente grande; a escalas extremas se apilan solas sin romperse.
+- **Avatar sin datos muertos**: `AvatarConfig` guarda solo `baseAvatarId` y `avatarPath` (lo único que la app muestra); ya no escribe `hairStyle`, `hairColor`, `outfit`, `accessory` ni `skinTone` en `user_profile.avatar_config_json`. El lector ignora llaves viejas (perfiles existentes siguen cargando y se normalizan al siguiente guardado), se retiran los métodos de personalización sin uso del provider y se elimina la página huérfana `simple_avatar_editor_page.dart` (sin ruta ni caller).
+
+### Verificación
+- `flutter analyze` sin issues y suite completa en verde (34/34), con prueba nueva de compatibilidad del JSON viejo del avatar y de la serialización reducida.
+
+---
+
+## 1.4.0-5 (anterior)
 
 Versión **1**, sub modificación semigrande **4**, subcambios menores **0**, revisión **5**.
 Acceso directo para poner la variante cuando la lengua sí está en el catálogo pero su variante no: seleccionada la fila base (sin variante), debajo de los chips aparece «Nombre: sin variante» con el botón **«Agregar mi variante»**; al escribirla, la selección base se reemplaza por la personalizada (chip «Nombre · Variante», guardada en el perfil y sugerida con `variant` igual que una lengua nueva), sin deseleccionar ni reescribir el nombre a mano. Cancelar o elegir «Sin variante» conserva la selección base tal cual.

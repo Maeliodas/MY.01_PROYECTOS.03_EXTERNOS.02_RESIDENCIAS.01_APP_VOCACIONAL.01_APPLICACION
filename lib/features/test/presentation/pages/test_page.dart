@@ -19,6 +19,10 @@ class _TestPageState extends ConsumerState<TestPage> {
   double value = 5;
   bool _advancing = false;
 
+  /// Pregunta que el aspirante ya movió en esta vista. Sin esto, el valor
+  /// inicial 5 se enviaba como respuesta aunque nunca se tocara el slider.
+  int? _touchedQuestionId;
+
   Future<bool> _confirmExit() async {
     final state = ref.read(testProvider);
     final result = await showDialog<bool>(
@@ -186,6 +190,10 @@ class _TestPageState extends ConsumerState<TestPage> {
     final qIndex =
         state.currentIndex.clamp(0, state.questions.length - 1).toInt();
     final q = state.questions[qIndex];
+    final restoredAnswer = state.answers[q.id];
+    final touchedHere = _touchedQuestionId == q.id;
+    final isTouched = touchedHere || restoredAnswer != null;
+    final effectiveValue = touchedHere ? value : (restoredAnswer ?? value);
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, result) async {
@@ -274,7 +282,10 @@ class _TestPageState extends ConsumerState<TestPage> {
                                           : AppColors.blue100,
                                       shape: BoxShape.circle,
                                     ),
-                                    child: Text(value.round().toString(),
+                                    child: Text(
+                                        isTouched
+                                            ? effectiveValue.round().toString()
+                                            : '–',
                                         style: TextStyle(
                                             fontSize: 38,
                                             fontWeight: FontWeight.w700,
@@ -302,24 +313,27 @@ class _TestPageState extends ConsumerState<TestPage> {
                                     overlayRadius: 24),
                               ),
                               child: Slider(
-                                  value: value,
+                                  value: effectiveValue,
                                   min: 0,
                                   max: 10,
                                   divisions: 10,
-                                  onChanged: (v) => setState(() => value = v)),
+                                  onChanged: (v) => setState(() {
+                                        value = v;
+                                        _touchedQuestionId = q.id;
+                                      })),
                             ),
                             const SizedBox(height: AppMetrics.xl),
                             SizedBox(
                               width: double.infinity,
                               child: ElevatedButton(
-                                onPressed: _advancing
+                                onPressed: (_advancing || !isTouched)
                                     ? null
                                     : () async {
                                         setState(() => _advancing = true);
                                         try {
                                           await ref
                                               .read(testProvider.notifier)
-                                              .answerQuestion(value);
+                                              .answerQuestion(effectiveValue);
                                           final done = await ref
                                               .read(testProvider.notifier)
                                               .nextQuestion();

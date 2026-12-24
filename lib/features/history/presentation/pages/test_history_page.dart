@@ -137,7 +137,7 @@ class _HistoryCard extends StatelessWidget {
     final dark = Theme.of(context).brightness == Brightness.dark;
     final accent = dark ? AppColors.primaryOnDark : AppColors.secondary;
     final createdAt = DateTime.tryParse(item['created_at']?.toString() ?? '');
-    final affinity = _toDouble(item['top_career_affinity']).round();
+    final affinity = _toDouble(item['top_career_affinity']).toStringAsFixed(1);
     final careerName = item['top_career_name']?.toString().trim();
     final holland = item['holland_code']?.toString().trim();
     final syncLabel = syncState == 'sent'
@@ -358,7 +358,7 @@ class _HistoryCard extends StatelessWidget {
                               ),
                             ),
                             Text(
-                              '${career.affinity.round()}%',
+                              '${career.affinity.toStringAsFixed(1)}%',
                               style: AppTypography.bodyStrong.copyWith(
                                 fontWeight: FontWeight.w700,
                                 color: dark

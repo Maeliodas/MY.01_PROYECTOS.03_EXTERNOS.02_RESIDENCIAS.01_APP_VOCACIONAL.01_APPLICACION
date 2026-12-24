@@ -20,17 +20,37 @@ class ResultCalculator {
     Map<int, double> answers,
     List<Question> questions,
   ) {
-    final sums = <String, double>{'R': 0, 'I': 0, 'A': 0, 'S': 0, 'E': 0, 'C': 0};
-    final counts = <String, int>{'R': 0, 'I': 0, 'A': 0, 'S': 0, 'E': 0, 'C': 0};
+    final sums = <String, double>{
+      'R': 0,
+      'I': 0,
+      'A': 0,
+      'S': 0,
+      'E': 0,
+      'C': 0
+    };
+    final counts = <String, int>{
+      'R': 0,
+      'I': 0,
+      'A': 0,
+      'S': 0,
+      'E': 0,
+      'C': 0
+    };
 
     String codeFor(RiasecDimension dimension) {
       switch (dimension) {
-        case RiasecDimension.realistic: return 'R';
-        case RiasecDimension.investigative: return 'I';
-        case RiasecDimension.artistic: return 'A';
-        case RiasecDimension.social: return 'S';
-        case RiasecDimension.enterprising: return 'E';
-        case RiasecDimension.conventional: return 'C';
+        case RiasecDimension.realistic:
+          return 'R';
+        case RiasecDimension.investigative:
+          return 'I';
+        case RiasecDimension.artistic:
+          return 'A';
+        case RiasecDimension.social:
+          return 'S';
+        case RiasecDimension.enterprising:
+          return 'E';
+        case RiasecDimension.conventional:
+          return 'C';
       }
     }
 
@@ -63,7 +83,12 @@ class ResultCalculator {
     final c = standardized('C');
 
     final scores = <String, double>{
-      'R': r, 'I': i, 'A': a, 'S': social, 'E': e, 'C': c,
+      'R': r,
+      'I': i,
+      'A': a,
+      'S': social,
+      'E': e,
+      'C': c,
     };
 
     final sortedScores = scores.entries.toList()
@@ -90,6 +115,30 @@ class ResultCalculator {
       scoreC: c,
       hollandCode: hollandCode,
     );
+  }
+
+  /// Rango máximo (escala 0–50) entre la dimensión mayor y la menor para
+  /// considerar el perfil «poco diferenciado»: todas las dimensiones casi
+  /// iguales (respuestas al azar o sin mover el slider) no sustentan un
+  /// primer lugar.
+  static const double lowDifferentiationRange = 5.0;
+
+  static bool isLowDifferentiation(RiasecResult result) {
+    final scores = <double>[
+      result.scoreR,
+      result.scoreI,
+      result.scoreA,
+      result.scoreS,
+      result.scoreE,
+      result.scoreC,
+    ];
+    var minScore = scores.first;
+    var maxScore = scores.first;
+    for (final score in scores) {
+      if (score < minScore) minScore = score;
+      if (score > maxScore) maxScore = score;
+    }
+    return maxScore - minScore <= lowDifferentiationRange;
   }
 
   /// Genera el ranking completo de carreras.
@@ -151,31 +200,69 @@ class ResultCalculator {
         CareerMatch(
           careerId: careerId,
           name: careerName,
-          affinityPercentage: affinity,
+          affinityPercentage: affinity.affinity,
+          profileScore: affinity.profileScore,
+          hollandCongruence: affinity.hollandCongruence,
+          cIndex: hollandCIndex(userCode, careerCode),
           demandTag: '',
         ),
       );
     }
 
-    matches.sort((first, second) {
-      final affinityComparison = second.affinityPercentage.compareTo(
-        first.affinityPercentage,
-      );
-
-      if (affinityComparison != 0) {
-        return affinityComparison;
-      }
-
-      return first.name.compareTo(second.name);
-    });
+    sortMatches(matches);
 
     return matches;
+  }
+
+  /// Índice C de Brown & Gore (1994) para códigos de tres letras: compara
+  /// posición por posición (pesos 3-2-1) con cercanía hexagonal
+  /// (idéntica = 3, adyacente = 2, a dos pasos = 1, opuesta = 0).
+  /// Rango 0–18; 18 es congruencia perfecta. Es un índice publicado y
+  /// evaluado en la literatura (J. of Vocational Behavior, 1994), a
+  /// diferencia de la congruencia propia que solo se usa hoy dentro de
+  /// la afinidad. Aquí se usa solo como desempate.
+  static double hollandCIndex(
+    List<String> userCode,
+    List<String> careerCode,
+  ) {
+    const positionWeights = [3.0, 2.0, 1.0];
+    final pairs = userCode.length < careerCode.length
+        ? userCode.length
+        : careerCode.length;
+    var total = 0.0;
+    for (var i = 0; i < pairs && i < 3; i++) {
+      final distance = _hexagonDistance(userCode[i], careerCode[i]);
+      total += positionWeights[i] * (3 - distance);
+    }
+    return total;
+  }
+
+  /// Ordena por afinidad mostrada (una décima) y desempata con criterio
+  /// publicado: índice C de Brown & Gore, luego congruencia propia,
+  /// ajuste del vector y nombre solo como último recurso determinista.
+  /// Agrupar por décima garantiza que el orden nunca contradiga lo que
+  /// se lee en pantalla.
+  static void sortMatches(List<CareerMatch> matches) {
+    matches.sort((first, second) {
+      final byBucket = ((second.affinityPercentage * 10).round())
+          .compareTo((first.affinityPercentage * 10).round());
+      if (byBucket != 0) return byBucket;
+      final byCIndex = second.cIndex.compareTo(first.cIndex);
+      if (byCIndex != 0) return byCIndex;
+      final byCongruence =
+          second.hollandCongruence.compareTo(first.hollandCongruence);
+      if (byCongruence != 0) return byCongruence;
+      final byProfile = second.profileScore.compareTo(first.profileScore);
+      if (byProfile != 0) return byProfile;
+      return first.name.compareTo(second.name);
+    });
   }
 
   /// Convierte 0–50 a 0–100.
   static double _normalize(double score) {
     return ((score.clamp(0.0, _maxDimensionScore) / _maxDimensionScore) * 100)
-        .clamp(0.0, 100.0).toDouble();
+        .clamp(0.0, 100.0)
+        .toDouble();
   }
 
   /// Calcula la afinidad final de una carrera.
@@ -184,7 +271,8 @@ class ResultCalculator {
   /// pesos del panel o código Holland si no hay pesos) con la congruencia
   /// hexagonal de Holland (28 %). Las preguntas asociadas a la carrera no
   /// suman puntos: son trazabilidad administrativa.
-  static double _calculateAffinity({
+  static ({double affinity, double profileScore, double hollandCongruence})
+      _calculateAffinity({
     required Map<String, double> userScores,
     required List<String> userCode,
     required List<String> careerCode,
@@ -208,7 +296,11 @@ class ResultCalculator {
     // Las preguntas relacionadas con una carrera sirven para trazabilidad y
     // administración del instrumento; nunca suman puntos directos a esa carrera.
     final affinity = (profileScore * 0.72) + (hollandCongruence * 0.28);
-    return affinity.clamp(0.0, 100.0).toDouble();
+    return (
+      affinity: affinity.clamp(0.0, 100.0).toDouble(),
+      profileScore: profileScore,
+      hollandCongruence: hollandCongruence,
+    );
   }
 
   static double _calculateVectorProfileScore({
@@ -219,7 +311,8 @@ class ResultCalculator {
     double weightTotal = 0;
 
     for (final dimension in _riasecOrder) {
-      final weight = (careerWeights[dimension] ?? 0).clamp(0.0, 10.0).toDouble();
+      final weight =
+          (careerWeights[dimension] ?? 0).clamp(0.0, 10.0).toDouble();
       weightedStrength += (userScores[dimension] ?? 0) * weight;
       weightTotal += weight;
     }
