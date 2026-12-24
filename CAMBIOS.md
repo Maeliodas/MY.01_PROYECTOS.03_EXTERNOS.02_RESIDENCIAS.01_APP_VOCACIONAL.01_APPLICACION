@@ -4,7 +4,30 @@
 > no se crean archivos nuevos por subversión. El `README.md` principal solo
 > resume los cambios principales de la versión actual.
 
-## 1.5.0-2 (actual)
+## 1.5.0-3 (actual)
+
+Versión **1**, sub modificación semigrande **5**, subcambios menores **0**, revisión **3**.
+Fase 2 del cálculo: el componente de congruencia de la afinidad (28%) ahora es el índice C de Brown & Gore (1994) escalado a 0–100, en lugar de la congruencia propia anterior.
+
+### Evidencia de la simulación (perfiles fijos + auto-identificación)
+- Fórmula actual (congruencia propia): con perfil dominado por I gana Bioquímica 54.2 contra 54.0 de Sistemas; auto-identificación 7/11 carreras primeras con su perfil ideal.
+- Índice C como componente: Informática primera en perfiles I e I+C (56.9 y 67.1); auto-identificación 8/11.
+- Coseno descartado: 11/11 de forma tautológica (un vector siempre maximiza su coseno contra sí mismo) e infla todo a 85–95%.
+- Aevum Iter usa la misma fórmula 72/28 con congruencia propia; sus pesos se auto-identifican 11/11 bajo esa fórmula, pero bajan a 8/11 bajo el índice C: estaban calibrados para la congruencia anterior, no se adoptan tal cual.
+
+### Cambios
+- `result_calculator.dart`: `_calculateAffinity` usa `hollandCIndex / 18 * 100` como congruencia (campo `hollandCongruence`); se eliminan `_calculateHollandCongruence` y `_congruenceFromDistance`. El desempate por cubo de décima e índice C de la revisión 2 se mantiene.
+- Recalibración del panel aplicada (otro chat, versión 1.5.0-2 del panel, catálogo v16) y traída al asset en la subsección siguiente.
+
+### Catálogo inicial actualizado desde el panel (v16)
+- `assets/database/app_vocacional_catalog.db`: `career_riasec_weights` reemplazados por los 66 pesos recalibrados del panel (52 cambiaron; verificados fila por fila contra `GET /api/catalogs` v16: iguales al snapshot), sin sembrar la escuela de prueba ni la lengua inactiva que trae el panel. `_assetDbVersion` sube de 9 a **10**: las instalaciones nuevas/sin red ya calculan con los pesos nuevos, y las instaladas reemplazan el catálogo conservando perfil/resultados/colas vía salvamento. Verificado con la fórmula de la app sobre el asset actualizado: auto-identificación **11/11** e I+C → Informática 67.2, Sistemas 62.4, Bioquímica 61.7.
+
+### Verificación
+- `flutter analyze` sin issues y suite completa en verde (51/51), con prueba de que el código idéntico gana con igual perfil de pesos y de que la congruencia guardada es el índice C escalado.
+
+---
+
+## 1.5.0-2 (anterior)
 
 Versión **1**, sub modificación semigrande **5**, subcambios menores **0**, revisión **2**.
 Desempate del ranking con el índice C de Brown & Gore (1994) dentro de la décima mostrada, y afinidad con un decimal en pantalla. La afinidad principal no cambia.

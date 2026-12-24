@@ -16,7 +16,7 @@ class AppDatabase {
   /// `assets/database/app_vocacional_catalog.db`. Fuerza a que los
   /// dispositivos ya instalados sustituyan su archivo local (que podría
   /// conservar tablas o catálogos antiguos, como `avatar_configuration`).
-  static const _assetDbVersion = 9;
+  static const _assetDbVersion = 10;
 
   static const _assetPath = 'assets/database/app_vocacional_catalog.db';
   static const _dbFileName = 'app_vocacional_ittux.db';

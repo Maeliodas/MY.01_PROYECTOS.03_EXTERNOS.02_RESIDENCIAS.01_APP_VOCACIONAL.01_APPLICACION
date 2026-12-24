@@ -288,10 +288,14 @@ class ResultCalculator {
             careerWeights: careerWeights,
           );
 
-    final hollandCongruence = _calculateHollandCongruence(
-      userCode: userCode,
-      careerCode: careerCode,
-    );
+    // Congruencia publicada (índice C de Brown & Gore, 1994) escalada a
+    // 0–100, en lugar de la congruencia propia anterior: en la simulación
+    // de validación mejoró la auto-identificación de carreras (8/11
+    // primeras con su perfil ideal, contra 7/11) y corrigió el sesgo a
+    // Bioquímica en perfiles dominados por I.
+    final hollandCongruence = (hollandCIndex(userCode, careerCode) / 18 * 100)
+        .clamp(0.0, 100.0)
+        .toDouble();
 
     // Las preguntas relacionadas con una carrera sirven para trazabilidad y
     // administración del instrumento; nunca suman puntos directos a esa carrera.
@@ -354,61 +358,6 @@ class ResultCalculator {
     return total / weightTotal;
   }
 
-  /// Calcula la congruencia entre el código Holland
-  /// del estudiante y el código de la carrera.
-  static double _calculateHollandCongruence({
-    required List<String> userCode,
-    required List<String> careerCode,
-  }) {
-    if (userCode.isEmpty || careerCode.isEmpty) {
-      return 0;
-    }
-
-    double total = 0;
-    double weightTotal = 0;
-
-    for (var careerIndex = 0; careerIndex < careerCode.length; careerIndex++) {
-      final careerDimension = careerCode[careerIndex];
-
-      /*
-       * Las primeras dimensiones de una carrera tienen
-       * mayor importancia.
-       */
-      final careerWeight = 1.0 - (careerIndex * 0.15);
-
-      double bestCongruence = 0;
-
-      for (var userIndex = 0; userIndex < userCode.length; userIndex++) {
-        final userDimension = userCode[userIndex];
-
-        final distance = _hexagonDistance(careerDimension, userDimension);
-
-        final congruence = _congruenceFromDistance(distance);
-
-        /*
-         * Las primeras dimensiones del Holland del
-         * estudiante también tienen mayor peso.
-         */
-        final userWeight = 1.0 - (userIndex * 0.15);
-
-        final weightedCongruence = congruence * userWeight;
-
-        if (weightedCongruence > bestCongruence) {
-          bestCongruence = weightedCongruence;
-        }
-      }
-
-      total += bestCongruence * careerWeight;
-      weightTotal += careerWeight;
-    }
-
-    if (weightTotal == 0) {
-      return 0;
-    }
-
-    return ((total / weightTotal) * 100).clamp(0.0, 100.0).toDouble();
-  }
-
   /// Distancia entre dos dimensiones dentro del
   /// hexágono RIASEC.
   ///
@@ -436,30 +385,5 @@ class ResultCalculator {
     return directDistance < circularDistance
         ? directDistance
         : circularDistance;
-  }
-
-  /// Congruencia según distancia en el hexágono.
-  ///
-  /// 0 = misma dimensión
-  /// 1 = adyacente
-  /// 2 = dos posiciones
-  /// 3 = opuesta
-  static double _congruenceFromDistance(int distance) {
-    switch (distance) {
-      case 0:
-        return 1.00;
-
-      case 1:
-        return 0.75;
-
-      case 2:
-        return 0.50;
-
-      case 3:
-        return 0.25;
-
-      default:
-        return 0.0;
-    }
   }
 }

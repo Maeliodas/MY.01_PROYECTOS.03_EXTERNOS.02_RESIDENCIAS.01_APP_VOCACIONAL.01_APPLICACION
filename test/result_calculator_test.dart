@@ -225,6 +225,34 @@ void main() {
           isFalse);
     });
 
+    test('congruencia C: código idéntico gana con igual perfil de pesos', () {
+      final riasec = RiasecResult(
+        scoreR: 10,
+        scoreI: 50,
+        scoreA: 10,
+        scoreS: 10,
+        scoreE: 10,
+        scoreC: 40,
+        hollandCode: 'ICR',
+      );
+      CareerCatalog career(String id, String code) => CareerCatalog(
+            id: id,
+            name: id,
+            description: '',
+            hollandCode: code,
+            department: 'Dept',
+            weights: const {'I': 10},
+            questionIds: const [],
+          );
+      final matches = ResultCalculator.calculateCareerMatches(riasec, [
+        career('irc', 'IRC'),
+        career('icr', 'ICR'),
+      ]);
+      expect(matches.first.careerId, 'icr');
+      expect(matches.first.hollandCongruence, 100);
+      expect(matches.last.hollandCongruence, closeTo(15 / 18 * 100, 0.001));
+    });
+
     test('el ranking calculado llena los componentes de afinidad', () {
       final riasec = ResultCalculator.calculate({1: 10}, _six());
       final matches = ResultCalculator.calculateCareerMatches(riasec, [
